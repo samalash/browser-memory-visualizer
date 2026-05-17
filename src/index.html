@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Browser Memory Visualizer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="header">
+      <h1>Browser Memory Visualizer</h1>
+      <p class="subtitle">
+        Drop a Firefox <code>memory-report.json.gz</code> from
+        <code>about:memory</code>. Everything stays on your device.
+      </p>
+    </header>
+
+    <main class="main">
+      <section
+        id="drop-zone"
+        class="drop-zone"
+        tabindex="0"
+        aria-label="Drop memory report file here"
+      >
+        <span class="drop-zone__icon" aria-hidden="true">📂</span>
+        <p class="drop-zone__title">Drag &amp; drop your memory report</p>
+        <p class="drop-zone__hint">
+          <code>memory-report.json.gz</code> from Firefox
+          <code>about:memory</code> → Measure and save…
+        </p>
+        <label class="drop-zone__browse">
+          <span>or choose a file</span>
+          <input
+            id="file-input"
+            type="file"
+            accept=".gz,application/gzip,application/json"
+          />
+        </label>
+      </section>
+
+      <section id="status" class="status" hidden></section>
+
+      <section id="results" class="results" hidden>
+        <h2>Top 10 explicit memory paths</h2>
+        <p id="results-meta" class="results__meta"></p>
+        <ol id="results-list" class="results-list"></ol>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Zero permissions · offline processing · Firefox only (for now)</p>
+    </footer>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
