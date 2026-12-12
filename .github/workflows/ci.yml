@@ -29,6 +29,9 @@ jobs:
       - name: Build extension
         run: npm run build
 
+      - name: Lint WebExtension manifest
+        run: npm run lint:ext
+
       - name: Validate PR title (Conventional Commits)
         if: github.event_name == 'pull_request'
         env:
