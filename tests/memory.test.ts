@@ -4,9 +4,11 @@ import {
   classifySubsystem,
   extractTabFullUrl,
   extractTabInfo,
+  extractTopWindowInner,
   extractVerifiedExtensionMetadata,
   parseProcessInfo,
 } from '../src/parser/memory';
+import type { RawMemoryReport } from '../src/parser/types';
 import { MB, SYNTHETIC_REPORT } from './fixtures/sample-report';
 
 describe('extractTabInfo & extractTabFullUrl', () => {
@@ -36,6 +38,29 @@ describe('extractTabInfo & extractTabFullUrl', () => {
     expect(
       extractTabInfo('explicit/window-objects/top(none)/ghost/window(https:\\\\leak.example)/dom')
     ).toBeNull();
+
+    expect(
+      extractTabInfo('explicit/window-objects/top(file:///Users/demo/notes.html, id=8)/dom')
+    ).toEqual({
+      domain: 'file://',
+      tabId: '8',
+      fullUrl: 'file:///Users/demo/notes.html',
+    });
+
+    expect(
+      extractTabInfo('explicit/window-objects/top(view-source:https:\\\\example.com\\a, id=9)/dom')
+    ).toEqual({
+      domain: 'example.com',
+      tabId: '9',
+      fullUrl: 'view-source:https://example.com/a',
+    });
+
+    expect(
+      extractTopWindowInner('explicit/window-objects/top(https://example.com/a/b, id=12)/dom')
+    ).toBe('https://example.com/a/b, id=12');
+    expect(
+      extractTopWindowInner('explicit/window-objects/top(https://example.com/a/b)/dom')
+    ).toBe('https://example.com/a/b');
   });
 });
 
@@ -66,6 +91,43 @@ describe('parseProcessInfo', () => {
       kind: 'gpu',
       pid: '4001',
     });
+
+    expect(parseProcessInfo('Socket Process (pid 501)')).toMatchObject({
+      kind: 'socket',
+      label: 'Socket Process',
+    });
+    expect(parseProcessInfo('RDD (pid 502)')).toMatchObject({
+      kind: 'rdd',
+      label: 'Media Decoder (RDD)',
+    });
+    expect(parseProcessInfo('Utility AudioDecoder (pid 503)')).toMatchObject({
+      kind: 'utility',
+      label: 'Utility AudioDecoder',
+    });
+    expect(parseProcessInfo('Privileged About (pid 504)')).toMatchObject({
+      kind: 'privileged-about',
+      label: 'Privileged About',
+    });
+    expect(parseProcessInfo('file (pid 505)')).toMatchObject({
+      kind: 'file',
+      label: 'File Content',
+    });
+    expect(parseProcessInfo('prealloc (pid 506)')).toMatchObject({
+      kind: 'prealloc',
+      label: 'Preallocated Process',
+    });
+    expect(parseProcessInfo('web (pid 507)')).toMatchObject({
+      kind: 'web-shared',
+      label: 'Shared Web Content',
+    });
+    expect(parseProcessInfo('webCOOP+COEP=https://isolated.example (pid 508)')).toMatchObject({
+      kind: 'web-shared',
+      label: 'webCOOP+COEP=https://isolated.example',
+    });
+    expect(parseProcessInfo('   ')).toMatchObject({
+      kind: 'main',
+      label: 'Main Process',
+    });
   });
 });
 
@@ -80,6 +142,8 @@ describe('classifySubsystem', () => {
     expect(classifySubsystem('explicit/workers/workers(a.test)/worker(0x1)/gc-heap')).toBe('workers');
     expect(classifySubsystem('explicit/gfx/webrender/textures/other')).toBe('gfx');
     expect(classifySubsystem('explicit/storage/sqlite/places.sqlite/cache-used')).toBe('storage');
+    expect(classifySubsystem('explicit/network/necko/dns-cache')).toBe('network');
+    expect(classifySubsystem('explicit/other/misc-buffer')).toBe('other');
     expect(
       classifySubsystem(
         'explicit/window-objects/top(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html, id=51)/active/window(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html)/js-realm(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html)/classes/class(ArrayBuffer)/objects/non-heap/elements/wasm'
@@ -234,5 +298,66 @@ describe('analyzeMemoryReport', () => {
     });
     const sysGroup = report.groups.find((g) => g.id === 'sys:browser');
     expect(sysGroup?.displayName).toBe('Browser System');
+  });
+
+  it('covers all system process kinds, single-extension attribution, web-shared, duplicate paths, and fallback walker', () => {
+    const report = analyzeMemoryReport({
+      reports: [
+        { process: 'Socket Process (pid 10)', path: 'explicit/network/necko', kind: 1, units: 0, amount: 2 * MB },
+        { process: 'RDD (pid 11)', path: 'explicit/gfx/media', kind: 0, units: 0, amount: 3 * MB },
+        { process: 'Utility AudioDecoder (pid 12)', path: 'explicit/other/audio', kind: 1, units: 0, amount: 4 * MB },
+        { process: 'Privileged About (pid 13)', path: 'explicit/dom/about', kind: 1, units: 0, amount: 5 * MB },
+        { process: 'file (pid 14)', path: 'explicit/dom/file', kind: 1, units: 0, amount: 6 * MB },
+        { process: 'prealloc (pid 15)', path: 'explicit/js-non-window/zones/zone(0x1)/gc-heap', kind: 1, units: 0, amount: 7 * MB },
+        { process: 'web (pid 16)', path: 'explicit/dom/shared', kind: 1, units: 0, amount: 8 * MB },
+        // Single-extension webExtensions process attributes unattributed entries to that extension
+        {
+          process: 'webExtensions (pid 20)',
+          path: 'explicit/window-objects/top(moz-extension://99999999-2222-3333-4444-555555555555/bg.html, id=1)/dom/other',
+          kind: 1,
+          units: 0,
+          amount: 10 * MB,
+        },
+        {
+          process: 'webExtensions (pid 20)',
+          path: 'explicit/js-non-window/zones/zone(0x2)/gc-heap',
+          kind: 1,
+          units: 0,
+          amount: 4 * MB,
+        },
+        // Duplicate explicit path + array path + invalid entries
+        { process: 'Main Process (pid 1)', path: ['explicit', 'storage', 'dup'], kind: 1, units: 0, amount: 2 * MB },
+        { process: 'Main Process (pid 1)', path: 'explicit/storage/dup', kind: 1, units: 0, amount: 3 * MB },
+        { process: 'Main Process (pid 1)', path: 'explicit/bad', kind: 1, units: 0, amount: -5 },
+        { process: 'Main Process (pid 1)', path: 'explicit/bad2', kind: 1, units: 0, amount: Number.NaN },
+      ],
+    });
+
+    expect(report.groups.find((g) => g.id === 'sys:socket')?.displayName).toBe('Socket Process');
+    expect(report.groups.find((g) => g.id === 'sys:rdd')?.displayName).toBe('Media Decoder (RDD)');
+    expect(report.groups.find((g) => g.id === 'sys:utility:utility audiodecoder')?.totalBytes).toBe(4 * MB);
+    expect(report.groups.find((g) => g.id === 'sys:privileged-about')?.totalBytes).toBe(5 * MB);
+    expect(report.groups.find((g) => g.id === 'sys:file')?.totalBytes).toBe(6 * MB);
+    expect(report.groups.find((g) => g.id === 'sys:prealloc')?.totalBytes).toBe(7 * MB);
+    expect(report.groups.find((g) => g.id === 'site:shared:16')?.totalBytes).toBe(8 * MB);
+    expect(
+      report.groups.find((g) => g.extensionUuid === '99999999-2222-3333-4444-555555555555')?.totalBytes
+    ).toBe(14 * MB);
+    expect(report.groups.find((g) => g.id === 'sys:main')?.totalBytes).toBe(5 * MB);
+
+    // Non-standard fragment object without reports array exercises walk() fallback
+    const fragment = {
+      nested: [
+        {
+          process: 'Main Process (pid 1)',
+          path: 'explicit/other/fragment',
+          kind: 1,
+          units: 0,
+          amount: 1 * MB,
+        },
+      ],
+    } as unknown as RawMemoryReport;
+    const walked = analyzeMemoryReport(fragment);
+    expect(walked.totalExplicitBytes).toBe(1 * MB);
   });
 });

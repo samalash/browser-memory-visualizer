@@ -112,4 +112,48 @@ describe('diffReports', () => {
     const closedWiki = diff.items.find((i) => i.domain === 'en.wikipedia.org');
     expect(closedWiki).toMatchObject({ status: 'closed', deltaBytes: -84 * MB });
   });
+
+  it('handles unchanged groups, duplicate URLs, extension UUID matching, and missing-domain tabs', () => {
+    const sharedEntries: RawMemoryReport['reports'] = [
+      {
+        process: 'webIsolated=https://dup.example (pid 10)',
+        path: 'explicit/window-objects/top(https:\\\\dup.example\\page, id=1)/dom/other',
+        kind: 1,
+        units: 0,
+        amount: 10 * MB,
+      },
+      {
+        process: 'webIsolated=https://dup.example (pid 10)',
+        path: 'explicit/window-objects/top(https:\\\\dup.example\\page, id=2)/dom/other',
+        kind: 1,
+        units: 0,
+        amount: 15 * MB,
+      },
+      {
+        process: 'webExtensions (pid 20)',
+        path: 'explicit/window-objects/top(moz-extension://11111111-2222-3333-4444-555555555555/bg.html, id=3)/js-zone(0x1)/gc-heap',
+        kind: 1,
+        units: 0,
+        amount: 5 * MB,
+      },
+      {
+        process: 'web (pid 30)',
+        path: 'explicit/dom/shared-no-domain',
+        kind: 1,
+        units: 0,
+        amount: 3 * MB,
+      },
+    ];
+
+    const baseline = analyzeMemoryReport({ reports: sharedEntries });
+    const current = analyzeMemoryReport({ reports: sharedEntries });
+    const diff = diffReports(baseline, current);
+
+    expect(diff.totalDeltaBytes).toBe(0);
+    expect(diff.items.every((item) => item.status === 'unchanged')).toBe(true);
+    expect(diff.items.some((item) => item.key.startsWith('tab-url:https://dup.example/page#1'))).toBe(true);
+    expect(diff.items.some((item) => item.key.startsWith('tab-url:https://dup.example/page#2'))).toBe(true);
+    expect(diff.items.some((item) => item.key === 'ext:11111111-2222-3333-4444-555555555555')).toBe(true);
+    expect(diff.items.some((item) => item.key.startsWith('tab-name:Shared Web Content#1'))).toBe(true);
+  });
 });

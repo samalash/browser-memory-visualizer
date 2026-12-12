@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyzeMemoryReport } from '../src/parser/memory';
 import { rollupGroupsBySite } from '../src/parser/rollup';
 import type { RawMemoryReport } from '../src/parser/types';
-import { matchGroupsToLiveTabs, type LiveTabInfo } from '../src/ui/live-tabs';
+import {
+  closeLiveTab,
+  focusLiveTab,
+  hasTabsPermission,
+  isExtensionTabControlAvailable,
+  matchGroupsToLiveTabs,
+  queryLiveTabs,
+  requestTabsPermission,
+  suspendLiveTab,
+  type LiveTabInfo,
+} from '../src/ui/live-tabs';
 import { MB, SYNTHETIC_REPORT } from './fixtures/sample-report';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('matchGroupsToLiveTabs', () => {
   it('matches exact URLs 1-to-1, falls back to hash-stripped URLs, and marks unmatched tabs closed', () => {
@@ -84,5 +98,78 @@ describe('matchGroupsToLiveTabs', () => {
     expect(matches.has(videoRollup.id)).toBe(false);
     expect(matches.has(ext.id)).toBe(false);
     expect(matches.has(sys.id)).toBe(false);
+  });
+});
+
+describe('WebExtension live tab helpers', () => {
+  it('returns safe defaults when extension APIs are unavailable', async () => {
+    vi.stubGlobal('browser', undefined);
+    vi.stubGlobal('chrome', undefined);
+
+    expect(isExtensionTabControlAvailable()).toBe(false);
+    await expect(hasTabsPermission()).resolves.toBe(false);
+    await expect(requestTabsPermission()).resolves.toBe(false);
+    await expect(queryLiveTabs()).resolves.toEqual([]);
+    await expect(focusLiveTab(1, 2)).resolves.toBeUndefined();
+    await expect(suspendLiveTab(1)).resolves.toBeUndefined();
+    await expect(closeLiveTab(1)).resolves.toBeUndefined();
+  });
+
+  it('invokes browser permissions, tabs, and windows APIs when available and catches permission errors', async () => {
+    const contains = vi.fn(async () => true);
+    const request = vi.fn(async () => true);
+    const query = vi.fn(async () => [
+      { id: 10, windowId: 2, url: 'https://example.com' },
+      { url: 'https://no-id.example' },
+    ]);
+    const tabUpdate = vi.fn(async () => ({}));
+    const winUpdate = vi.fn(async () => ({}));
+    const discard = vi.fn(async () => ({}));
+    const remove = vi.fn(async () => undefined);
+
+    vi.stubGlobal('browser', {
+      action: { onClicked: { addListener: vi.fn() } },
+      runtime: { getURL: (p: string) => p },
+      permissions: { contains, request },
+      tabs: { create: vi.fn(), query, update: tabUpdate, discard, remove },
+      windows: { update: winUpdate },
+    });
+
+    expect(isExtensionTabControlAvailable()).toBe(true);
+    await expect(hasTabsPermission()).resolves.toBe(true);
+    await expect(requestTabsPermission()).resolves.toBe(true);
+    await expect(queryLiveTabs()).resolves.toEqual([
+      { id: 10, windowId: 2, url: 'https://example.com' },
+    ]);
+
+    await focusLiveTab(10, 2);
+    expect(winUpdate).toHaveBeenCalledWith(2, { focused: true });
+    expect(tabUpdate).toHaveBeenCalledWith(10, { active: true });
+
+    await focusLiveTab(11);
+    expect(tabUpdate).toHaveBeenCalledWith(11, { active: true });
+
+    await suspendLiveTab(10);
+    expect(discard).toHaveBeenCalledWith(10);
+
+    await closeLiveTab(10);
+    expect(remove).toHaveBeenCalledWith(10);
+
+    // Permission error catch paths
+    vi.stubGlobal('browser', {
+      action: { onClicked: { addListener: vi.fn() } },
+      runtime: { getURL: (p: string) => p },
+      permissions: {
+        contains: async () => {
+          throw new Error('denied');
+        },
+        request: async () => {
+          throw new Error('denied');
+        },
+      },
+      tabs: { create: vi.fn() },
+    });
+    await expect(hasTabsPermission()).resolves.toBe(false);
+    await expect(requestTabsPermission()).resolves.toBe(false);
   });
 });
