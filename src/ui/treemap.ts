@@ -38,7 +38,7 @@ const CATEGORY_PALETTE: Record<GroupCategory, [string, string]> = {
   system: ['#334155', '#64748b'],
 };
 
-const SUBSYSTEM_COLORS: Record<SubsystemId, string> = {
+export const SUBSYSTEM_COLORS: Record<SubsystemId, string> = {
   js: '#f59e0b',
   dom: '#3b82f6',
   images: '#ec4899',

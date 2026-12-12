@@ -45,6 +45,9 @@
           <button id="sample-btn" type="button" class="btn btn--ghost">
             Try sample report
           </button>
+          <button id="sample-diff-btn" type="button" class="btn btn--ghost">
+            Try sample diff
+          </button>
         </div>
         <input
           id="compare-input"
@@ -80,6 +83,17 @@
 
         <section id="anomalies" class="anomalies" hidden></section>
 
+        <section id="subsystem-overview" class="subsystem-overview" hidden>
+          <div class="subsystem-overview__header">
+            <span class="subsystem-overview__title">Subsystems across browser</span>
+            <span id="subsystem-overview-hint" class="subsystem-overview__hint">
+              Click a subsystem to filter groups
+            </span>
+          </div>
+          <div id="subsystem-bar" class="subsystem-bar" role="img" aria-label="Memory by subsystem"></div>
+          <div id="subsystem-pills" class="subsystem-pills"></div>
+        </section>
+
         <section id="treemap-section" class="treemap-section">
           <div class="treemap-header">
             <div id="treemap-breadcrumbs" class="treemap-breadcrumbs"></div>
@@ -95,7 +109,29 @@
 
         <section class="results">
           <div class="controls-bar">
-            <div id="category-filters" class="filter-pills" role="tablist" aria-label="Filter by category"></div>
+            <div class="controls-bar__left">
+              <div id="view-switcher" class="view-switcher" role="tablist" aria-label="View mode">
+                <button
+                  id="view-groups-btn"
+                  type="button"
+                  class="view-tab view-tab--active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Groups
+                </button>
+                <button
+                  id="view-processes-btn"
+                  type="button"
+                  class="view-tab"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Processes
+                </button>
+              </div>
+              <div id="category-filters" class="filter-pills" role="tablist" aria-label="Filter by category"></div>
+            </div>
             <div class="controls-bar__right">
               <input
                 id="search-input"
@@ -112,8 +148,10 @@
             </div>
           </div>
 
+          <div id="active-filters-bar" class="active-filters-bar" hidden></div>
           <p id="results-meta" class="results__meta"></p>
           <div id="results-list" class="results-list"></div>
+          <div id="processes-view" class="processes-view" hidden></div>
         </section>
       </section>
     </main>
