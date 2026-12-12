@@ -7,6 +7,7 @@ import {
   analyzeMemoryReport,
 } from './parser/memory';
 import { rollupGroupsBySite } from './parser/rollup';
+import { formatAnonymizedDiffSummary, formatAnonymizedSummary } from './parser/summary';
 import type {
   AnalyzedReport,
   GroupCategory,
@@ -39,6 +40,7 @@ const dashboardEl = document.getElementById('dashboard') as HTMLElement;
 const toolbarFilenameEl = document.getElementById('toolbar-filename') as HTMLElement;
 const diffBadgeEl = document.getElementById('diff-badge') as HTMLElement;
 const summaryPillsEl = document.getElementById('summary-pills') as HTMLElement;
+const copySummaryBtn = document.getElementById('copy-summary-btn') as HTMLButtonElement;
 const loadAnotherBtn = document.getElementById('load-another-btn') as HTMLButtonElement;
 const compareBtn = document.getElementById('compare-btn') as HTMLButtonElement;
 const exitDiffBtn = document.getElementById('exit-diff-btn') as HTMLButtonElement;
@@ -104,6 +106,7 @@ const groupDataById = new Map<string, MemoryGroup>();
 
 let activeWorker: Worker | null = null;
 let requestSeq = 0;
+let copyFeedbackTimer: number | null = null;
 
 function focusGroupCard(groupId: string): void {
   if (viewMode !== 'groups') {
@@ -1245,6 +1248,49 @@ groupSiteBtn.addEventListener('click', () => {
 
 loadAnotherBtn.addEventListener('click', () => fileInput.click());
 compareBtn.addEventListener('click', () => compareInput.click());
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.append(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  textarea.remove();
+  if (!ok) {
+    throw new Error('Clipboard copy failed.');
+  }
+}
+
+copySummaryBtn.addEventListener('click', async () => {
+  if (!activeReport) return;
+  const markdown = diffReport
+    ? formatAnonymizedDiffSummary(diffReport, { aliases: aliasMap })
+    : formatAnonymizedSummary(activeReport, { aliases: aliasMap });
+
+  try {
+    await copyTextToClipboard(markdown);
+    copySummaryBtn.textContent = 'Copied!';
+    if (copyFeedbackTimer !== null) {
+      window.clearTimeout(copyFeedbackTimer);
+    }
+    copyFeedbackTimer = window.setTimeout(() => {
+      copyFeedbackTimer = null;
+      copySummaryBtn.textContent = 'Copy summary';
+    }, 1800);
+  } catch (err) {
+    showStatus(
+      `Could not copy summary: ${err instanceof Error ? err.message : String(err)}`,
+      'error'
+    );
+  }
+});
 exitDiffBtn.addEventListener('click', () => {
   diffReport = null;
   renderToolbar();
