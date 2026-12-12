@@ -77,6 +77,8 @@ export class MemoryTreemap {
   private leaves: HierarchyRectangularNode<TreeNodeData>[] = [];
   private hoveredLeaf: HierarchyRectangularNode<TreeNodeData> | null = null;
   private totalRootBytes = 0;
+  private resizeRafId: number | null = null;
+  private lastMeasuredWidth = 0;
 
   constructor(options: TreemapOptions) {
     this.container = options.container;
@@ -100,7 +102,18 @@ export class MemoryTreemap {
 
     this.bindEvents();
 
-    this.resizeObserver = new ResizeObserver(() => this.render());
+    this.resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const nextWidth = Math.floor(entry?.contentRect.width ?? this.container.clientWidth);
+      if (nextWidth <= 0 || nextWidth === this.lastMeasuredWidth) return;
+      if (this.resizeRafId !== null) {
+        cancelAnimationFrame(this.resizeRafId);
+      }
+      this.resizeRafId = requestAnimationFrame(() => {
+        this.resizeRafId = null;
+        this.render();
+      });
+    });
     this.resizeObserver.observe(this.container);
   }
 
@@ -130,6 +143,10 @@ export class MemoryTreemap {
   }
 
   public destroy(): void {
+    if (this.resizeRafId !== null) {
+      cancelAnimationFrame(this.resizeRafId);
+      this.resizeRafId = null;
+    }
     this.resizeObserver.disconnect();
   }
 
@@ -273,6 +290,7 @@ export class MemoryTreemap {
     this.renderBreadcrumbs();
 
     const width = Math.max(260, Math.floor(this.container.clientWidth));
+    this.lastMeasuredWidth = Math.floor(this.container.clientWidth);
     const height = Math.max(260, Math.min(440, Math.round(width * 0.42)));
     const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
 
