@@ -1,19 +1,22 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
-const root = resolve(__dirname, 'src');
+const root = resolve(import.meta.dirname, 'src');
 
 export default defineConfig({
   root,
-  publicDir: resolve(__dirname, 'public'),
+  publicDir: resolve(import.meta.dirname, 'public'),
   base: './',
+  worker: {
+    format: 'es',
+  },
   build: {
-    outDir: resolve(__dirname, 'dist'),
+    outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     rollupOptions: {
       input: {
         index: resolve(root, 'index.html'),
-        background: resolve(root, 'background.js'),
+        background: resolve(root, 'background.ts'),
       },
       output: {
         entryFileNames: '[name].js',
