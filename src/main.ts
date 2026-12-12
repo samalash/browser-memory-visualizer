@@ -360,6 +360,13 @@ function renderActiveFiltersBar(): void {
   }
 }
 
+const CATEGORY_LABELS: Record<GroupCategory, string> = {
+  tab: 'Tab',
+  extension: 'Extension',
+  leak: 'Leak',
+  system: 'System',
+};
+
 function renderCategoryFilters(): void {
   if (!activeReport) return;
 
@@ -377,7 +384,12 @@ function renderCategoryFilters(): void {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `filter-pill${activeCategory === cat.id ? ' filter-pill--active' : ''}`;
-    btn.textContent = `${cat.label} (${formatBytes(cat.bytes)})`;
+    if (cat.id !== 'all') {
+      const dot = document.createElement('span');
+      dot.className = `filter-pill__dot filter-pill__dot--${cat.id}`;
+      btn.append(dot);
+    }
+    btn.append(`${cat.label} (${formatBytes(cat.bytes)})`);
     btn.addEventListener('click', () => {
       activeCategory = cat.id;
       renderCategoryFilters();
@@ -484,9 +496,20 @@ function createGroupCard(
   const titleWrap = document.createElement('div');
   titleWrap.className = 'group__title-wrap';
 
+  const catTag = document.createElement('span');
+  catTag.className = `category-tag category-tag--${group.category}`;
+  catTag.textContent = CATEGORY_LABELS[group.category];
+  titleWrap.append(catTag);
+
+  const rawTitle = getGroupTitle(group);
+  const displayTitle =
+    group.category === 'extension' && rawTitle.startsWith('Extension: ')
+      ? rawTitle.slice('Extension: '.length)
+      : rawTitle;
+
   const nameEl = document.createElement('span');
   nameEl.className = 'group__name';
-  nameEl.textContent = getGroupTitle(group);
+  nameEl.textContent = displayTitle;
   titleWrap.append(nameEl);
 
   if (diffItem && (diffItem.status === 'new' || diffItem.status === 'closed')) {

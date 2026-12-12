@@ -10,6 +10,10 @@
   --accent: #3b9eff;
   --accent-dim: #2563a8;
   --purple: #a78bfa;
+  --purple-dim: #7c3aed;
+  --leak-dim: #b91c1c;
+  --system-color: #94a3b8;
+  --system-dim: #475569;
   --success: #3dd68c;
   --warning: #fbbf24;
   --error: #f87171;
@@ -29,6 +33,10 @@
     --accent: #1d6fd8;
     --accent-dim: #1558b0;
     --purple: #7c3aed;
+    --purple-dim: #6d28d9;
+    --leak-dim: #b91c1c;
+    --system-color: #475569;
+    --system-dim: #334155;
     --success: #15803d;
     --warning: #b45309;
     --error: #dc2626;
@@ -789,6 +797,9 @@ code {
 }
 
 .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   padding: 0.35rem 0.7rem;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -799,6 +810,29 @@ code {
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-pill__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.filter-pill__dot--tab {
+  background: var(--accent);
+}
+
+.filter-pill__dot--extension {
+  background: var(--purple);
+}
+
+.filter-pill__dot--leak {
+  background: var(--error);
+}
+
+.filter-pill__dot--system {
+  background: var(--system-color);
 }
 
 .filter-pill:hover {
@@ -853,8 +887,11 @@ code {
 }
 
 .group {
-  background: var(--surface);
+  --group-color: var(--accent);
+  --group-color-dim: var(--accent-dim);
+  background: color-mix(in srgb, var(--group-color) 6%, var(--surface));
   border: 1px solid var(--border);
+  border-left: 6px solid var(--group-color);
   border-radius: 0.55rem;
   overflow: hidden;
   transition: box-shadow 0.2s ease;
@@ -865,19 +902,23 @@ code {
 }
 
 .group--tab {
-  border-left: 3px solid var(--accent);
+  --group-color: var(--accent);
+  --group-color-dim: var(--accent-dim);
 }
 
 .group--extension {
-  border-left: 3px solid var(--purple);
+  --group-color: var(--purple);
+  --group-color-dim: var(--purple-dim);
 }
 
 .group--system {
-  border-left: 3px solid var(--muted);
+  --group-color: var(--system-color);
+  --group-color-dim: var(--system-dim);
 }
 
 .group--leak {
-  border-left: 3px solid var(--error);
+  --group-color: var(--error);
+  --group-color-dim: var(--leak-dim);
 }
 
 .group__summary {
@@ -920,6 +961,19 @@ code {
   word-break: break-word;
 }
 
+.category-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.3rem;
+  color: var(--group-color);
+  background: color-mix(in srgb, var(--group-color) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--group-color) 48%, transparent);
+  white-space: nowrap;
+}
+
 .group__badge {
   font-size: 0.7rem;
   padding: 0.1rem 0.42rem;
@@ -944,7 +998,7 @@ code {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--accent);
+  color: var(--group-color);
   text-align: right;
 }
 
@@ -973,7 +1027,7 @@ code {
 
 .bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+  background: linear-gradient(90deg, var(--group-color-dim, var(--accent-dim)), var(--group-color, var(--accent)));
   border-radius: 0.25rem;
   min-width: 2px;
 }
