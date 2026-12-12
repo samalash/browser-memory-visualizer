@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatPercent, formatSignedBytes, formatTabDisplayLabel } from '../src/format';
+import {
+  formatBytes,
+  formatPercent,
+  formatReadablePath,
+  formatSignedBytes,
+  formatTabDisplayLabel,
+} from '../src/format';
 
 describe('format helpers', () => {
   it('formats byte sizes cleanly', () => {
@@ -28,5 +34,33 @@ describe('format helpers', () => {
     expect(formatTabDisplayLabel('www.example.com')).toBe('example.com');
     expect(formatTabDisplayLabel('outlook.live.com')).toBe('outlook.live.com');
     expect(formatTabDisplayLabel('EN.WIKIPEDIA.ORG')).toBe('en.wikipedia.org');
+  });
+
+  it('formats Firefox about:memory paths into concise readable paths', () => {
+    expect(
+      formatReadablePath(
+        'explicit/window-objects/top(https:\\\\example.com\\app, id=10)/active/window(https:\\\\example.com\\app)/js-realm(https:\\\\example.com\\app)/classes/class(ArrayBuffer)/objects/non-heap/elements/wasm'
+      )
+    ).toBe('js-realm › ArrayBuffer › elements › wasm');
+
+    expect(
+      formatReadablePath(
+        'explicit/window-objects/top(https:\\\\en.wikipedia.org\\wiki\\Memory_(computing)?id=42, id=901)/active/window(https:\\\\en.wikipedia.org\\wiki\\Memory_(computing)?id=42)/dom/element-nodes'
+      )
+    ).toBe('dom › element-nodes');
+
+    expect(
+      formatReadablePath(
+        'explicit/window-objects/top(none)/ghost/window(https:\\\\leak.example\\)/dom/other'
+      )
+    ).toBe('ghost › dom › other');
+
+    expect(
+      formatReadablePath(
+        'explicit/js-non-window/zones/zone(0x10)/realm([Expanded Principal [https:\\\\example.com, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Sample Guard" (ID: guard@example.org, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap'
+      )
+    ).toBe('js-non-window › Content Script "Sample Guard" › scripts › gc-heap');
+
+    expect(formatReadablePath('explicit/heap-unclassified')).toBe('heap-unclassified');
   });
 });

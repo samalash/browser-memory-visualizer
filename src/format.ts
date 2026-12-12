@@ -29,3 +29,109 @@ export function formatTabDisplayLabel(domain: string): string {
   const lower = domain.toLowerCase();
   return lower.startsWith('www.') ? lower.slice(4) : lower;
 }
+
+const CONTENT_SCRIPT_REALM_RE =
+  /^realm\(\[Expanded Principal \[.+?\]\],\s*Content Script "(.+?)"\s*\(ID:/i;
+
+/**
+ * Strip redundant Firefox tree prefixes (explicit/window-objects/top(...)/active/window(...))
+ * and boilerplate segments to produce a compact, readable path.
+ */
+export function formatReadablePath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) return '';
+
+  // Split on '/' before normalizing '\' so escaped URLs inside top(...)/window(...) stay single segments.
+  let segments = trimmed.split('/').filter((seg) => seg.length > 0);
+  if (segments.length === 0) return trimmed.replace(/\\/g, '/');
+
+  if (segments[0] === 'explicit' && segments.length > 1) {
+    segments = segments.slice(1);
+  }
+
+  if (segments[0] === 'window-objects') {
+    let idx = 1;
+    if (idx < segments.length && /^top\(/i.test(segments[idx])) {
+      idx++;
+    }
+    const prefix: string[] = [];
+    if (idx < segments.length) {
+      if (segments[idx] === 'active') {
+        idx++;
+        if (idx < segments.length && /^window\(/i.test(segments[idx])) {
+          idx++;
+        }
+      } else if (segments[idx] === 'detached' || segments[idx] === 'ghost') {
+        prefix.push(segments[idx]);
+        idx++;
+        if (idx < segments.length && /^window\(/i.test(segments[idx])) {
+          idx++;
+        }
+      }
+    }
+    segments = [...prefix, ...segments.slice(idx)];
+  }
+
+  const simplified: string[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const prevRaw = i > 0 ? segments[i - 1] : '';
+    const nextRaw = i + 1 < segments.length ? segments[i + 1] : '';
+
+    // Collapse js-non-window/zones/zone(0x...) wrapper segments
+    if (
+      seg === 'zones' &&
+      prevRaw === 'js-non-window' &&
+      /^zone\(/i.test(nextRaw)
+    ) {
+      continue;
+    }
+    if (/^zone\(/i.test(seg) && (prevRaw === 'zones' || prevRaw === 'js-non-window')) {
+      continue;
+    }
+
+    const csMatch = seg.match(CONTENT_SCRIPT_REALM_RE);
+    if (csMatch) {
+      simplified.push(`Content Script "${csMatch[1]}"`);
+      continue;
+    }
+
+    if (/^js-realm\(/i.test(seg)) {
+      simplified.push('js-realm');
+      continue;
+    }
+    if (/^js-zone\(/i.test(seg)) {
+      simplified.push('js-zone');
+      continue;
+    }
+    if (/^js-compartment\(/i.test(seg)) {
+      simplified.push('js-compartment');
+      continue;
+    }
+
+    if (seg === 'classes' && /^class\(/i.test(nextRaw)) {
+      continue;
+    }
+
+    const classMatch = seg.match(/^class\((.+)\)$/i);
+    if (classMatch) {
+      simplified.push(classMatch[1].replace(/\\/g, '/'));
+      continue;
+    }
+
+    if ((seg === 'objects' || seg === 'non-heap') && i + 1 < segments.length) {
+      continue;
+    }
+
+    const normalizedSeg = seg.replace(/\\/g, '/').trim();
+    if (normalizedSeg) {
+      simplified.push(normalizedSeg);
+    }
+  }
+
+  if (simplified.length === 0) {
+    return trimmed.replace(/\\/g, '/');
+  }
+
+  return simplified.join(' › ');
+}
