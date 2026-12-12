@@ -6,24 +6,33 @@ import {
   SUBSYSTEM_LABELS,
   analyzeMemoryReport,
 } from './parser/memory';
-import type { AnalyzedReport, GroupCategory, MemoryGroup } from './parser/types';
-import { DEMO_MEMORY_REPORT } from './sample/demo-report';
+import type {
+  AnalyzedReport,
+  GroupCategory,
+  MemoryGroup,
+  ProcessSummary,
+  SubsystemId,
+} from './parser/types';
+import { DEMO_MEMORY_REPORT, DEMO_MEMORY_REPORT_AFTER } from './sample/demo-report';
 import {
   loadExtensionAliases,
   resolveGroupDisplayName,
   saveExtensionAlias,
   type AliasMap,
 } from './ui/aliases';
-import { MemoryTreemap, type TreemapItem } from './ui/treemap';
+import { MemoryTreemap, SUBSYSTEM_COLORS, type TreemapItem } from './ui/treemap';
 import type { ParseWorkerRequest, ParseWorkerResponse } from './worker/parser.worker';
 
 type FilterCategory = 'all' | GroupCategory;
 type SortMode = 'size' | 'name' | 'paths';
+type ViewMode = 'groups' | 'processes';
+type ProcessSortKey = 'label' | 'explicit' | 'unclassified' | 'resident' | 'residentUnique';
 
 const dropZone = document.getElementById('drop-zone') as HTMLElement;
 const fileInput = document.getElementById('file-input') as HTMLInputElement;
 const compareInput = document.getElementById('compare-input') as HTMLInputElement;
 const sampleBtn = document.getElementById('sample-btn') as HTMLButtonElement;
+const sampleDiffBtn = document.getElementById('sample-diff-btn') as HTMLButtonElement;
 const statusEl = document.getElementById('status') as HTMLElement;
 const dashboardEl = document.getElementById('dashboard') as HTMLElement;
 const toolbarFilenameEl = document.getElementById('toolbar-filename') as HTMLElement;
@@ -33,20 +42,33 @@ const loadAnotherBtn = document.getElementById('load-another-btn') as HTMLButton
 const compareBtn = document.getElementById('compare-btn') as HTMLButtonElement;
 const exitDiffBtn = document.getElementById('exit-diff-btn') as HTMLButtonElement;
 const anomaliesEl = document.getElementById('anomalies') as HTMLElement;
+const subsystemOverviewEl = document.getElementById('subsystem-overview') as HTMLElement;
+const subsystemBarEl = document.getElementById('subsystem-bar') as HTMLElement;
+const subsystemPillsEl = document.getElementById('subsystem-pills') as HTMLElement;
 const treemapBreadcrumbsEl = document.getElementById('treemap-breadcrumbs') as HTMLElement;
 const treemapContainerEl = document.getElementById('treemap-container') as HTMLElement;
 const treemapTooltipEl = document.getElementById('treemap-tooltip') as HTMLElement;
+const viewSwitcherEl = document.getElementById('view-switcher') as HTMLElement;
+const viewGroupsBtn = document.getElementById('view-groups-btn') as HTMLButtonElement;
+const viewProcessesBtn = document.getElementById('view-processes-btn') as HTMLButtonElement;
 const categoryFiltersEl = document.getElementById('category-filters') as HTMLElement;
 const searchInput = document.getElementById('search-input') as HTMLInputElement;
 const sortSelect = document.getElementById('sort-select') as HTMLSelectElement;
+const activeFiltersBarEl = document.getElementById('active-filters-bar') as HTMLElement;
 const resultsMetaEl = document.getElementById('results-meta') as HTMLElement;
 const resultsListEl = document.getElementById('results-list') as HTMLElement;
+const processesViewEl = document.getElementById('processes-view') as HTMLElement;
 
 let activeReport: AnalyzedReport | null = null;
 let diffReport: DiffReport | null = null;
+let viewMode: ViewMode = 'groups';
 let activeCategory: FilterCategory = 'all';
+let activeSubsystem: SubsystemId | null = null;
+let activeProcessFilter: string | null = null;
 let searchQuery = '';
 let sortMode: SortMode = 'size';
+let processSortKey: ProcessSortKey = 'explicit';
+let processSortAsc = false;
 let aliasMap: AliasMap = loadExtensionAliases();
 const expandedAllPaths = new Set<string>();
 const groupElementById = new Map<string, HTMLDetailsElement>();
@@ -59,6 +81,11 @@ const treemap = new MemoryTreemap({
   breadcrumbEl: treemapBreadcrumbsEl,
   tooltipEl: treemapTooltipEl,
   onSelectGroup: (groupId) => {
+    if (viewMode !== 'groups') {
+      viewMode = 'groups';
+      renderViewTabs();
+      renderMainViews();
+    }
     const card = groupElementById.get(groupId);
     if (!card) return;
     card.open = true;
@@ -192,6 +219,77 @@ function renderAnomalies(): void {
   }
 }
 
+function renderSubsystemOverview(): void {
+  if (!activeReport || diffReport || activeReport.totalExplicitBytes <= 0) {
+    subsystemOverviewEl.hidden = true;
+    subsystemBarEl.replaceChildren();
+    subsystemPillsEl.replaceChildren();
+    return;
+  }
+
+  const entries = ALL_SUBSYSTEMS.map((id) => ({
+    id,
+    label: SUBSYSTEM_LABELS[id],
+    bytes: activeReport!.subsystemTotals[id],
+    color: SUBSYSTEM_COLORS[id],
+  }))
+    .filter((item) => item.bytes > 0)
+    .sort((a, b) => b.bytes - a.bytes);
+
+  if (entries.length === 0) {
+    subsystemOverviewEl.hidden = true;
+    return;
+  }
+
+  subsystemOverviewEl.hidden = false;
+  subsystemBarEl.replaceChildren();
+  subsystemPillsEl.replaceChildren();
+
+  for (const item of entries) {
+    const pct = (item.bytes / activeReport.totalExplicitBytes) * 100;
+    const seg = document.createElement('div');
+    seg.className = 'subsystem-bar__segment';
+    seg.style.width = `${pct}%`;
+    seg.style.backgroundColor = item.color;
+    seg.title = `${item.label}: ${formatBytes(item.bytes)} (${formatPercent(
+      item.bytes,
+      activeReport.totalExplicitBytes
+    )})`;
+    seg.addEventListener('click', () => {
+      activeSubsystem = activeSubsystem === item.id ? null : item.id;
+      viewMode = 'groups';
+      renderViewTabs();
+      renderSubsystemOverview();
+      renderMainViews();
+    });
+    subsystemBarEl.append(seg);
+
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `subsystem-pill${activeSubsystem === item.id ? ' subsystem-pill--active' : ''}`;
+
+    const dot = document.createElement('span');
+    dot.className = 'subsystem-pill__dot';
+    dot.style.backgroundColor = item.color;
+
+    const strong = document.createElement('strong');
+    strong.textContent = `${formatBytes(item.bytes)} (${formatPercent(
+      item.bytes,
+      activeReport.totalExplicitBytes
+    )})`;
+
+    pill.append(dot, `${item.label} `, strong);
+    pill.addEventListener('click', () => {
+      activeSubsystem = activeSubsystem === item.id ? null : item.id;
+      viewMode = 'groups';
+      renderViewTabs();
+      renderSubsystemOverview();
+      renderMainViews();
+    });
+    subsystemPillsEl.append(pill);
+  }
+}
+
 function getGroupTitle(group: MemoryGroup): string {
   return resolveGroupDisplayName(group, aliasMap);
 }
@@ -204,6 +302,62 @@ function matchesSearch(group: MemoryGroup, query: string): boolean {
   if (group.fullUrl?.toLowerCase().includes(q)) return true;
   if (group.processNames.some((p) => p.toLowerCase().includes(q))) return true;
   return group.children.some((c) => c.path.toLowerCase().includes(q));
+}
+
+function renderViewTabs(): void {
+  const isDiff = Boolean(diffReport);
+  viewSwitcherEl.hidden = isDiff;
+  if (isDiff) {
+    viewMode = 'groups';
+  }
+
+  const isGroups = viewMode === 'groups';
+  viewGroupsBtn.classList.toggle('view-tab--active', isGroups);
+  viewGroupsBtn.setAttribute('aria-selected', String(isGroups));
+  viewProcessesBtn.classList.toggle('view-tab--active', !isGroups);
+  viewProcessesBtn.setAttribute('aria-selected', String(!isGroups));
+  categoryFiltersEl.hidden = !isGroups;
+  sortSelect.hidden = !isGroups;
+}
+
+function renderActiveFiltersBar(): void {
+  activeFiltersBarEl.replaceChildren();
+  const hasFilters = Boolean(activeSubsystem || activeProcessFilter);
+  activeFiltersBarEl.hidden = !hasFilters;
+  if (!hasFilters) return;
+
+  if (activeSubsystem) {
+    const tag = document.createElement('span');
+    tag.className = 'active-filter-tag';
+    tag.textContent = `Subsystem: ${SUBSYSTEM_LABELS[activeSubsystem]}`;
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = '×';
+    clear.setAttribute('aria-label', 'Clear subsystem filter');
+    clear.addEventListener('click', () => {
+      activeSubsystem = null;
+      renderSubsystemOverview();
+      renderMainViews();
+    });
+    tag.append(clear);
+    activeFiltersBarEl.append(tag);
+  }
+
+  if (activeProcessFilter) {
+    const tag = document.createElement('span');
+    tag.className = 'active-filter-tag';
+    tag.textContent = `Process: ${activeProcessFilter}`;
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = '×';
+    clear.setAttribute('aria-label', 'Clear process filter');
+    clear.addEventListener('click', () => {
+      activeProcessFilter = null;
+      renderMainViews();
+    });
+    tag.append(clear);
+    activeFiltersBarEl.append(tag);
+  }
 }
 
 function renderCategoryFilters(): void {
@@ -385,7 +539,6 @@ function createGroupCard(
   summary.append(titleWrap, sizeEl, bar);
   details.append(summary);
 
-  // Top action / URL bar inside expanded card
   const detailsBar = document.createElement('div');
   detailsBar.className = 'group__details-bar';
 
@@ -480,18 +633,169 @@ function createGroupCard(
   return details;
 }
 
+function renderProcessesTable(): void {
+  if (!activeReport) return;
+
+  const q = searchQuery.trim().toLowerCase();
+  const list = activeReport.processes.filter((proc) => {
+    if (!q) return true;
+    return (
+      proc.label.toLowerCase().includes(q) ||
+      proc.rawName.toLowerCase().includes(q) ||
+      proc.kind.toLowerCase().includes(q)
+    );
+  });
+
+  const compareValue = (a: ProcessSummary, b: ProcessSummary): number => {
+    switch (processSortKey) {
+      case 'label':
+        return a.label.localeCompare(b.label);
+      case 'unclassified':
+        return a.heapUnclassifiedBytes - b.heapUnclassifiedBytes;
+      case 'resident':
+        return a.residentBytes - b.residentBytes;
+      case 'residentUnique':
+        return a.residentUniqueBytes - b.residentUniqueBytes;
+      case 'explicit':
+      default:
+        return a.explicitBytes - b.explicitBytes;
+    }
+  };
+
+  list.sort((a, b) => (processSortAsc ? compareValue(a, b) : compareValue(b, a)));
+
+  resultsMetaEl.textContent = `Showing ${list.length} of ${activeReport.processes.length} processes · Click any process row to filter its groups`;
+
+  const table = document.createElement('table');
+  table.className = 'process-table';
+
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  const headers: { key: ProcessSortKey | null; label: string; numeric?: boolean }[] = [
+    { key: 'label', label: 'Process' },
+    { key: null, label: 'Kind' },
+    { key: 'explicit', label: 'Explicit', numeric: true },
+    { key: 'unclassified', label: 'Heap Unclassified', numeric: true },
+    { key: 'resident', label: 'Resident', numeric: true },
+    { key: 'residentUnique', label: 'Resident Unique', numeric: true },
+  ];
+
+  for (const h of headers) {
+    const th = document.createElement('th');
+    if (h.numeric) th.className = 'num';
+    if (h.key) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const arrow = processSortKey === h.key ? (processSortAsc ? ' ▲' : ' ▼') : '';
+      btn.textContent = `${h.label}${arrow}`;
+      btn.addEventListener('click', () => {
+        if (processSortKey === h.key) {
+          processSortAsc = !processSortAsc;
+        } else {
+          processSortKey = h.key!;
+          processSortAsc = h.key === 'label';
+        }
+        renderProcessesTable();
+      });
+      th.append(btn);
+    } else {
+      th.textContent = h.label;
+    }
+    headerRow.append(th);
+  }
+  thead.append(headerRow);
+  table.append(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const proc of list) {
+    const tr = document.createElement('tr');
+    tr.title = 'Click to filter groups in this process';
+    tr.addEventListener('click', () => {
+      activeProcessFilter = proc.label;
+      viewMode = 'groups';
+      renderViewTabs();
+      renderMainViews();
+    });
+
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = proc.label;
+
+    const tdKind = document.createElement('td');
+    const kindBadge = document.createElement('span');
+    kindBadge.className = 'group__badge';
+    kindBadge.textContent = proc.kind;
+    tdKind.append(kindBadge);
+
+    const tdExplicit = document.createElement('td');
+    tdExplicit.className = 'num';
+    tdExplicit.textContent = formatBytes(proc.explicitBytes);
+
+    const tdUnclass = document.createElement('td');
+    tdUnclass.className = 'num';
+    if (proc.heapUnclassifiedBytes > 0) {
+      const ratio = proc.explicitBytes > 0 ? proc.heapUnclassifiedBytes / proc.explicitBytes : 0;
+      const span = document.createElement('span');
+      if (ratio > 0.25) span.className = 'process-unclassified-warn';
+      span.textContent = `${formatBytes(proc.heapUnclassifiedBytes)} (${formatPercent(
+        proc.heapUnclassifiedBytes,
+        proc.explicitBytes
+      )})`;
+      tdUnclass.append(span);
+    } else {
+      tdUnclass.textContent = '—';
+    }
+
+    const tdRes = document.createElement('td');
+    tdRes.className = 'num';
+    tdRes.textContent = proc.residentBytes > 0 ? formatBytes(proc.residentBytes) : '—';
+
+    const tdResUnique = document.createElement('td');
+    tdResUnique.className = 'num';
+    tdResUnique.textContent =
+      proc.residentUniqueBytes > 0 ? formatBytes(proc.residentUniqueBytes) : '—';
+
+    tr.append(tdLabel, tdKind, tdExplicit, tdUnclass, tdRes, tdResUnique);
+    tbody.append(tr);
+  }
+
+  table.append(tbody);
+  processesViewEl.replaceChildren(table);
+}
+
 function renderMainViews(): void {
   if (!activeReport) return;
 
-  groupElementById.clear();
-  resultsListEl.replaceChildren();
+  renderActiveFiltersBar();
 
   const q = searchQuery.trim();
+
+  if (viewMode === 'processes' && !diffReport) {
+    resultsListEl.hidden = true;
+    processesViewEl.hidden = false;
+    treemap.setData(
+      activeReport.groups.map((group) => ({
+        id: group.id,
+        label: getGroupTitle(group),
+        bytes: group.totalBytes,
+        category: group.category,
+        group,
+      }))
+    );
+    renderProcessesTable();
+    return;
+  }
+
+  resultsListEl.hidden = false;
+  processesViewEl.hidden = true;
+  groupElementById.clear();
+  resultsListEl.replaceChildren();
 
   if (diffReport) {
     const filtered = diffReport.items.filter((item) => {
       if (activeCategory !== 'all' && item.category !== activeCategory) return false;
       const refGroup = item.currentGroup ?? item.baselineGroup!;
+      if (activeSubsystem && refGroup.subsystemTotals[activeSubsystem] <= 0) return false;
+      if (activeProcessFilter && !refGroup.processNames.includes(activeProcessFilter)) return false;
       return matchesSearch(refGroup, q);
     });
 
@@ -541,6 +845,8 @@ function renderMainViews(): void {
 
   const filtered = activeReport.groups.filter((g) => {
     if (activeCategory !== 'all' && g.category !== activeCategory) return false;
+    if (activeSubsystem && g.subsystemTotals[activeSubsystem] <= 0) return false;
+    if (activeProcessFilter && !g.processNames.includes(activeProcessFilter)) return false;
     return matchesSearch(g, q);
   });
 
@@ -579,10 +885,16 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
 
   if (asCompare && activeReport) {
     diffReport = diffReports(activeReport, report);
+    viewMode = 'groups';
+    activeSubsystem = null;
+    activeProcessFilter = null;
   } else {
     activeReport = report;
     diffReport = null;
+    viewMode = 'groups';
     activeCategory = 'all';
+    activeSubsystem = null;
+    activeProcessFilter = null;
     searchQuery = '';
     searchInput.value = '';
     expandedAllPaths.clear();
@@ -590,6 +902,8 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
 
   renderToolbar();
   renderAnomalies();
+  renderSubsystemOverview();
+  renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
 }
@@ -716,12 +1030,34 @@ sampleBtn.addEventListener('click', () => {
   showDashboard(analyzed, false);
 });
 
+sampleDiffBtn.addEventListener('click', () => {
+  hideStatus();
+  const baseline = analyzeMemoryReport(DEMO_MEMORY_REPORT, 'sample-before.json');
+  const after = analyzeMemoryReport(DEMO_MEMORY_REPORT_AFTER, 'sample-after.json (+30 min)');
+  showDashboard(baseline, false);
+  showDashboard(after, true);
+});
+
+viewGroupsBtn.addEventListener('click', () => {
+  viewMode = 'groups';
+  renderViewTabs();
+  renderMainViews();
+});
+
+viewProcessesBtn.addEventListener('click', () => {
+  viewMode = 'processes';
+  renderViewTabs();
+  renderMainViews();
+});
+
 loadAnotherBtn.addEventListener('click', () => fileInput.click());
 compareBtn.addEventListener('click', () => compareInput.click());
 exitDiffBtn.addEventListener('click', () => {
   diffReport = null;
   renderToolbar();
   renderAnomalies();
+  renderSubsystemOverview();
+  renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { diffReports } from '../src/parser/diff';
 import { analyzeMemoryReport } from '../src/parser/memory';
 import type { RawMemoryReport } from '../src/parser/types';
+import { DEMO_MEMORY_REPORT, DEMO_MEMORY_REPORT_AFTER } from '../src/sample/demo-report';
 import { MB } from './fixtures/sample-report';
 
 describe('diffReports', () => {
@@ -95,5 +96,20 @@ describe('diffReports', () => {
       status: 'shrunk',
       deltaBytes: -4 * MB,
     });
+  });
+
+  it('diffs the synthetic demo baseline and after reports accurately', () => {
+    const before = analyzeMemoryReport(DEMO_MEMORY_REPORT, 'sample-before.json');
+    const after = analyzeMemoryReport(DEMO_MEMORY_REPORT_AFTER, 'sample-after.json');
+    const diff = diffReports(before, after);
+
+    const designboard = diff.items.find((i) => i.domain === 'app.designboard.example');
+    expect(designboard).toMatchObject({ status: 'grown', deltaBytes: 95 * MB });
+
+    const newDocs = diff.items.find((i) => i.domain === 'docs.framework.example');
+    expect(newDocs).toMatchObject({ status: 'new', deltaBytes: 80 * MB });
+
+    const closedWiki = diff.items.find((i) => i.domain === 'en.wikipedia.org');
+    expect(closedWiki).toMatchObject({ status: 'closed', deltaBytes: -84 * MB });
   });
 });
