@@ -4,6 +4,7 @@ import {
   classifySubsystem,
   extractTabFullUrl,
   extractTabInfo,
+  extractVerifiedExtensionMetadata,
   parseProcessInfo,
 } from '../src/parser/memory';
 import { MB, SYNTHETIC_REPORT } from './fixtures/sample-report';
@@ -146,5 +147,74 @@ describe('analyzeMemoryReport', () => {
     expect(report.totalExplicitBytes).toBe((39 + 91 + 73 + 50 + 27 + 22) * MB);
     expect(report.totalHeapUnclassifiedBytes).toBe((5 + 6 + 34) * MB);
     expect(report.totalResidentBytes).toBe((80 + 120) * MB);
+  });
+
+  it('auto-labels extensions strictly from verified Expanded Principal Content Script realms', () => {
+    const valid = extractVerifiedExtensionMetadata(
+      'explicit/js-non-window/zones/zone(0x10)/realm([Expanded Principal [https:\\\\example.com\\app, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Sample "Pro" Blocker" (ID: {a1b2c3d4-0000-1111-2222-333344445555}, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap'
+    );
+    expect(valid).toEqual({
+      uuid: '11111111-2222-3333-4444-555555555555',
+      name: 'Sample "Pro" Blocker',
+      addonId: '{a1b2c3d4-0000-1111-2222-333344445555}',
+    });
+
+    // Spoofing rejections:
+    // 1. Crafted webpage URL containing Content Script text
+    expect(
+      extractVerifiedExtensionMetadata(
+        'explicit/window-objects/top(https:\\\\evil.example\\realm([Expanded Principal [moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Fake" (ID: x@y, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\)), id=9)/dom/other'
+      )
+    ).toBeNull();
+
+    // 2. Mismatched UUID between Expanded Principal list and trailing ID metadata
+    expect(
+      extractVerifiedExtensionMetadata(
+        'explicit/js-non-window/zones/zone(0x10)/realm([Expanded Principal [https:\\\\example.com, moz-extension:\\\\aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\\]], Content Script "Mismatch" (ID: x@y, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap'
+      )
+    ).toBeNull();
+
+    // 3. Outside explicit/js-non-window/zones/zone(...)/realm(...)
+    expect(
+      extractVerifiedExtensionMetadata(
+        'explicit/dom/zones/zone(0x10)/realm([Expanded Principal [moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "WrongRoot" (ID: x@y, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts'
+      )
+    ).toBeNull();
+
+    // 4. Control characters stripped and names capped at 80 chars
+    const longName = 'A'.repeat(100);
+    const sanitized = extractVerifiedExtensionMetadata(
+      `explicit/js-non-window/zones/zone(0x10)/realm([Expanded Principal [moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Hi\u0007  ${longName}" (ID: id@example, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts`
+    );
+    expect(sanitized?.name.length).toBe(80);
+    expect(sanitized?.name.endsWith('…')).toBe(true);
+    expect(sanitized?.name.includes('\u0007')).toBe(false);
+
+    // End-to-end: Content Script in webIsolated process names the extension group whose background lives in webExtensions
+    const report = analyzeMemoryReport({
+      reports: [
+        {
+          process: 'webExtensions (pid 3001)',
+          path: 'explicit/window-objects/top(moz-extension://11111111-2222-3333-4444-555555555555/background.html, id=1)/js-realm(moz-extension://11111111-2222-3333-4444-555555555555/background.html)/gc-heap',
+          kind: 1,
+          units: 0,
+          amount: 20 * MB,
+        },
+        {
+          process: 'webIsolated=https://example.com (pid 4001)',
+          path: 'explicit/js-non-window/zones/zone(0x1)/realm([Expanded Principal [https:\\\\example.com\\, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Sample Guard" (ID: guard@example.org, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap',
+          kind: 1,
+          units: 0,
+          amount: 2 * MB,
+        },
+      ],
+    });
+
+    const extGroup = report.groups.find((g) => g.extensionUuid === '11111111-2222-3333-4444-555555555555');
+    expect(extGroup).toBeDefined();
+    expect(extGroup?.displayName).toBe('Sample Guard');
+    expect(extGroup?.extensionAutoName).toBe('Sample Guard');
+    expect(extGroup?.extensionAddonId).toBe('guard@example.org');
+    expect(extGroup?.totalBytes).toBe(22 * MB);
   });
 });

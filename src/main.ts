@@ -550,7 +550,9 @@ function createGroupCard(
   } else if (group.extensionUuid) {
     const uuidNote = document.createElement('p');
     uuidNote.className = 'group__full-url';
-    uuidNote.textContent = `Internal UUID: ${group.extensionUuid}`;
+    uuidNote.textContent = group.extensionAddonId
+      ? `Add-on ID: ${group.extensionAddonId} · Internal UUID: ${group.extensionUuid}`
+      : `Internal UUID: ${group.extensionUuid}`;
     detailsBar.append(uuidNote);
   } else {
     const spacer = document.createElement('span');
@@ -577,7 +579,7 @@ function createGroupCard(
 
       const input = document.createElement('input');
       input.type = 'text';
-      input.placeholder = 'e.g. uBlock Origin';
+      input.placeholder = group.extensionAutoName ?? 'e.g. Example Extension';
       input.value = aliasMap[uuid] ?? '';
 
       const saveBtn = document.createElement('button');
