@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Browser Memory Visualizer icon">
+  <defs>
+    <linearGradient id="tile-tab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="tile-ext" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="tile-js" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="tile-layout" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="tile-sys" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="92" height="92" rx="18" fill="#0d1522" stroke="#27374d" stroke-width="3"/>
+  <rect x="14" y="14" width="44" height="48" rx="3.2" fill="url(#tile-tab)"/>
+  <rect x="62" y="14" width="24" height="34" rx="3.2" fill="url(#tile-ext)"/>
+  <rect x="62" y="52" width="24" height="34" rx="3.2" fill="url(#tile-js)"/>
+  <rect x="14" y="66" width="28" height="20" rx="3.2" fill="url(#tile-layout)"/>
+  <rect x="46" y="66" width="12" height="20" rx="3.2" fill="url(#tile-sys)"/>
+</svg>

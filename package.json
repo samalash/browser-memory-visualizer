@@ -1,6 +1,6 @@
 {
   "name": "browser-memory-visualizer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Visualize Firefox memory-report.json.gz files locally with zero permissions.",
   "type": "module",
@@ -11,6 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint:ext": "web-ext lint --source-dir dist",
+    "start:firefox": "web-ext run --source-dir dist",
+    "package:ext": "npm run build && web-ext build --source-dir dist --artifacts-dir web-ext-artifacts --overwrite-dest",
+    "package:source": "node scripts/package-source.mjs",
+    "generate:icons": "node scripts/generate-icons.mjs",
     "prepare": "node scripts/setup-hooks.mjs"
   },
   "devDependencies": {
@@ -18,7 +23,8 @@
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2",
     "vite": "^6.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "web-ext": "^10.10.0"
   },
   "dependencies": {
     "d3-hierarchy": "^3.1.3"
