@@ -157,6 +157,15 @@ code {
   transform: translateY(1px);
 }
 
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.btn:disabled:active {
+  transform: none;
+}
+
 .btn--sm {
   padding: 0.38rem 0.75rem;
   font-size: 0.8rem;
@@ -1028,6 +1037,11 @@ code {
 .group__badge--closed {
   color: var(--success);
   border-color: color-mix(in srgb, var(--success) 45%, transparent);
+}
+
+.group__badge--closed-since {
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .group__size {

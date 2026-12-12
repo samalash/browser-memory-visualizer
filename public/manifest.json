@@ -18,6 +18,7 @@
     "page": "index.html",
     "open_in_tab": true
   },
+  "optional_permissions": ["tabs"],
   "background": {
     "scripts": ["background.js"]
   },
