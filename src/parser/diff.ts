@@ -48,7 +48,7 @@ function buildMatchKeys(groups: MemoryGroup[]): Map<MemoryGroup, string> {
       continue;
     }
 
-    if (g.category === 'system' || g.category === 'leak') {
+    if (g.category === 'system') {
       assigned.set(g, g.id);
       continue;
     }

@@ -121,14 +121,16 @@ describe('analyzeMemoryReport', () => {
     expect(extGroups).toHaveLength(3);
     expect(report.categoryTotals.extension).toBe((14 + 8 + 5) * MB);
 
-    // Ghost & Detached windows grouped under leak
-    const ghost = report.groups.find((g) => g.id === 'leak:ghost');
-    expect(ghost?.category).toBe('leak');
+    // Ghost & Closed windows grouped under system
+    const ghost = report.groups.find((g) => g.id === 'sys:ghost-windows');
+    expect(ghost?.category).toBe('system');
+    expect(ghost?.displayName).toBe('Ghost windows (stuck in memory)');
     expect(ghost?.totalBytes).toBe(10 * MB);
 
-    const detached = report.groups.find((g) => g.id === 'leak:detached');
-    expect(detached?.category).toBe('leak');
-    expect(detached?.totalBytes).toBe(6 * MB);
+    const closed = report.groups.find((g) => g.id === 'sys:closed-windows');
+    expect(closed?.category).toBe('system');
+    expect(closed?.displayName).toBe('Closed windows (pending cleanup)');
+    expect(closed?.totalBytes).toBe(6 * MB);
 
     // System processes: Main Process (12+18+4+5 = 39 MB) and GPU (22 MB)
     const mainSys = report.groups.find((g) => g.id === 'sys:main');
@@ -137,11 +139,11 @@ describe('analyzeMemoryReport', () => {
     const gpuSys = report.groups.find((g) => g.id === 'sys:gpu');
     expect(gpuSys?.totalBytes).toBe(22 * MB);
 
-    // Anomalies: ghost windows + detached windows (>= 5 MB) + high heap-unclassified on leak.example
+    // Anomalies: ghost windows + high heap-unclassified (no warning for normal closed/detached windows)
     const anomalyKinds = report.anomalies.map((a) => a.kind);
     expect(anomalyKinds).toContain('ghost-windows');
-    expect(anomalyKinds).toContain('detached-windows');
     expect(anomalyKinds).toContain('high-unclassified');
+    expect(anomalyKinds).toHaveLength(2);
 
     // Totals ignore non-explicit and UNITS_COUNT entries
     expect(report.totalExplicitBytes).toBe((39 + 91 + 73 + 50 + 27 + 22) * MB);

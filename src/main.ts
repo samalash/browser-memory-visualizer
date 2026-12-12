@@ -363,7 +363,6 @@ function renderActiveFiltersBar(): void {
 const CATEGORY_LABELS: Record<GroupCategory, string> = {
   tab: 'Tab',
   extension: 'Extension',
-  leak: 'Leak',
   system: 'System',
 };
 
@@ -375,12 +374,10 @@ function renderCategoryFilters(): void {
     { id: 'all', label: 'All', bytes: activeReport.totalExplicitBytes },
     { id: 'tab', label: 'Tabs', bytes: activeReport.categoryTotals.tab },
     { id: 'extension', label: 'Extensions', bytes: activeReport.categoryTotals.extension },
-    { id: 'leak', label: 'Leaks', bytes: activeReport.categoryTotals.leak },
     { id: 'system', label: 'System', bytes: activeReport.categoryTotals.system },
   ];
 
   for (const cat of categories) {
-    if (cat.id === 'leak' && cat.bytes === 0) continue;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `filter-pill${activeCategory === cat.id ? ' filter-pill--active' : ''}`;
@@ -577,6 +574,18 @@ function createGroupCard(
       ? `Add-on ID: ${group.extensionAddonId} · Internal UUID: ${group.extensionUuid}`
       : `Internal UUID: ${group.extensionUuid}`;
     detailsBar.append(uuidNote);
+  } else if (group.id === 'sys:closed-windows') {
+    const note = document.createElement('p');
+    note.className = 'group__full-url';
+    note.textContent =
+      'Closed tabs or embedded frames waiting for Firefox garbage collection — small amounts are normal.';
+    detailsBar.append(note);
+  } else if (group.id === 'sys:ghost-windows') {
+    const note = document.createElement('p');
+    note.className = 'group__full-url';
+    note.textContent =
+      'Closed windows that survived garbage collection — may indicate a lingering page or extension reference.';
+    detailsBar.append(note);
   } else {
     const spacer = document.createElement('span');
     spacer.className = 'group__full-url';
