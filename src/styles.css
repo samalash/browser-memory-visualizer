@@ -42,6 +42,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -546,6 +550,236 @@ code {
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
+}
+
+.controls-bar__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.view-switcher {
+  display: inline-flex;
+  padding: 0.18rem;
+  border-radius: 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.view-tab {
+  padding: 0.28rem 0.7rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-tab:hover {
+  color: var(--text);
+}
+
+.view-tab--active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.subsystem-overview {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.subsystem-overview__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.subsystem-overview__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.subsystem-overview__hint {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.subsystem-bar {
+  display: flex;
+  height: 0.75rem;
+  border-radius: 0.35rem;
+  overflow: hidden;
+  background: var(--bar-bg);
+  gap: 1px;
+}
+
+.subsystem-bar__segment {
+  height: 100%;
+  min-width: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.subsystem-bar__segment:hover {
+  opacity: 0.82;
+}
+
+.subsystem-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.subsystem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.subsystem-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.subsystem-pill--active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--text);
+}
+
+.subsystem-pill strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.subsystem-pill__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.active-filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.active-filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border: 1px solid var(--accent);
+  font-size: 0.76rem;
+  color: var(--text);
+}
+
+.active-filter-tag button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.active-filter-tag button:hover {
+  color: var(--text);
+}
+
+.processes-view {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  overflow-x: auto;
+}
+
+.process-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.process-table th,
+.process-table td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.process-table th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: var(--surface-elevated);
+  white-space: nowrap;
+}
+
+.process-table th button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.process-table th button:hover {
+  color: var(--text);
+}
+
+.process-table td.num,
+.process-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.process-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.process-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+.process-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.process-unclassified-warn {
+  color: var(--warning);
+  font-weight: 700;
 }
 
 .filter-pills {
