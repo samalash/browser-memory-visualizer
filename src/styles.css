@@ -11,7 +11,6 @@
   --accent-dim: #2563a8;
   --purple: #a78bfa;
   --purple-dim: #7c3aed;
-  --leak-dim: #b91c1c;
   --system-color: #94a3b8;
   --system-dim: #475569;
   --success: #3dd68c;
@@ -34,7 +33,6 @@
     --accent-dim: #1558b0;
     --purple: #7c3aed;
     --purple-dim: #6d28d9;
-    --leak-dim: #b91c1c;
     --system-color: #475569;
     --system-dim: #334155;
     --success: #15803d;
@@ -481,10 +479,6 @@ code {
   background: #a78bfa;
 }
 
-.legend-dot--leak {
-  background: #ef4444;
-}
-
 .legend-dot--system {
   background: #64748b;
 }
@@ -827,10 +821,6 @@ code {
   background: var(--purple);
 }
 
-.filter-pill__dot--leak {
-  background: var(--error);
-}
-
 .filter-pill__dot--system {
   background: var(--system-color);
 }
@@ -914,11 +904,6 @@ code {
 .group--system {
   --group-color: var(--system-color);
   --group-color-dim: var(--system-dim);
-}
-
-.group--leak {
-  --group-color: var(--error);
-  --group-color-dim: var(--leak-dim);
 }
 
 .group__summary {
