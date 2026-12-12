@@ -8,11 +8,16 @@
   </head>
   <body>
     <header class="header">
-      <h1>Browser Memory Visualizer</h1>
-      <p class="subtitle">
-        Drop a Firefox <code>memory-report.json.gz</code> from
-        <code>about:memory</code>. Everything stays on your device.
-      </p>
+      <div class="header__top">
+        <div>
+          <h1>Browser Memory Visualizer</h1>
+          <p class="subtitle">
+            Drop a Firefox <code>memory-report.json.gz</code> (or <code>.json</code>) from
+            <code>about:memory</code>. 100% offline, zero permissions.
+          </p>
+        </div>
+        <span class="privacy-badge">Offline · Zero Permissions</span>
+      </div>
     </header>
 
     <main class="main">
@@ -22,33 +27,101 @@
         tabindex="0"
         aria-label="Drop memory report file here"
       >
-        <span class="drop-zone__icon" aria-hidden="true">📂</span>
-        <p class="drop-zone__title">Drag &amp; drop your memory report</p>
+        <span class="drop-zone__icon" aria-hidden="true">📊</span>
+        <p class="drop-zone__title">Drag &amp; drop your Firefox memory report</p>
         <p class="drop-zone__hint">
-          <code>memory-report.json.gz</code> from Firefox
-          <code>about:memory</code> → Measure and save…
+          Export <code>memory-report.json.gz</code> from Firefox
+          <code>about:memory</code> → <em>Measure and save…</em>
         </p>
-        <label class="drop-zone__browse">
-          <span>or choose a file</span>
-          <input
-            id="file-input"
-            type="file"
-            accept=".gz,application/gzip,application/json"
-          />
-        </label>
+        <div class="drop-zone__actions">
+          <label class="btn btn--primary">
+            <span>Choose file</span>
+            <input
+              id="file-input"
+              type="file"
+              accept=".gz,.json,application/gzip,application/json"
+            />
+          </label>
+          <button id="sample-btn" type="button" class="btn btn--ghost">
+            Try sample report
+          </button>
+        </div>
+        <input
+          id="compare-input"
+          type="file"
+          accept=".gz,.json,application/gzip,application/json"
+          hidden
+        />
       </section>
 
       <section id="status" class="status" hidden></section>
 
-      <section id="results" class="results" hidden>
-        <h2>Memory by category</h2>
-        <p id="results-meta" class="results__meta"></p>
-        <div id="results-list" class="results-list"></div>
+      <section id="dashboard" class="dashboard" hidden>
+        <div id="report-toolbar" class="toolbar">
+          <div class="toolbar__info">
+            <div class="toolbar__title-row">
+              <strong id="toolbar-filename" class="toolbar__filename"></strong>
+              <span id="diff-badge" class="diff-badge" hidden>Diff Mode</span>
+            </div>
+            <div id="summary-pills" class="summary-pills"></div>
+          </div>
+          <div class="toolbar__actions">
+            <button id="load-another-btn" type="button" class="btn btn--ghost btn--sm">
+              Load report
+            </button>
+            <button id="compare-btn" type="button" class="btn btn--primary btn--sm">
+              Compare (Diff)
+            </button>
+            <button id="exit-diff-btn" type="button" class="btn btn--danger btn--sm" hidden>
+              Exit Diff
+            </button>
+          </div>
+        </div>
+
+        <section id="anomalies" class="anomalies" hidden></section>
+
+        <section id="treemap-section" class="treemap-section">
+          <div class="treemap-header">
+            <div id="treemap-breadcrumbs" class="treemap-breadcrumbs"></div>
+            <div class="treemap-legend" aria-label="Category color legend">
+              <span class="legend-item"><i class="legend-dot legend-dot--tab"></i>Tabs</span>
+              <span class="legend-item"><i class="legend-dot legend-dot--extension"></i>Extensions</span>
+              <span class="legend-item"><i class="legend-dot legend-dot--leak"></i>Leaks</span>
+              <span class="legend-item"><i class="legend-dot legend-dot--system"></i>System</span>
+            </div>
+          </div>
+          <div id="treemap-container" class="treemap-container"></div>
+        </section>
+
+        <section class="results">
+          <div class="controls-bar">
+            <div id="category-filters" class="filter-pills" role="tablist" aria-label="Filter by category"></div>
+            <div class="controls-bar__right">
+              <input
+                id="search-input"
+                type="search"
+                class="search-input"
+                placeholder="Filter by site, URL, extension, or path…"
+                aria-label="Filter memory groups"
+              />
+              <select id="sort-select" class="sort-select" aria-label="Sort memory groups">
+                <option value="size">Sort: Largest</option>
+                <option value="name">Sort: Name A–Z</option>
+                <option value="paths">Sort: Most paths</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="results-meta" class="results__meta"></p>
+          <div id="results-list" class="results-list"></div>
+        </section>
       </section>
     </main>
 
+    <div id="treemap-tooltip" class="treemap-tooltip" hidden></div>
+
     <footer class="footer">
-      <p>Zero permissions · offline processing · Firefox only (for now)</p>
+      <p>Zero permissions · local Web Worker processing · no telemetry · Firefox MV3</p>
     </footer>
 
     <script type="module" src="./main.ts"></script>
