@@ -1,4 +1,4 @@
-import { formatBytes, formatPercent, formatSignedBytes } from './format';
+import { formatBytes, formatPercent, formatReadablePath, formatSignedBytes } from './format';
 import { diffReports, type DiffItem, type DiffReport } from './parser/diff';
 import {
   ALL_SUBSYSTEMS,
@@ -54,6 +54,7 @@ const viewProcessesBtn = document.getElementById('view-processes-btn') as HTMLBu
 const categoryFiltersEl = document.getElementById('category-filters') as HTMLElement;
 const searchInput = document.getElementById('search-input') as HTMLInputElement;
 const sortSelect = document.getElementById('sort-select') as HTMLSelectElement;
+const rawPathsBtn = document.getElementById('raw-paths-btn') as HTMLButtonElement;
 const activeFiltersBarEl = document.getElementById('active-filters-bar') as HTMLElement;
 const resultsMetaEl = document.getElementById('results-meta') as HTMLElement;
 const resultsListEl = document.getElementById('results-list') as HTMLElement;
@@ -67,6 +68,7 @@ let activeSubsystem: SubsystemId | null = null;
 let activeProcessFilter: string | null = null;
 let searchQuery = '';
 let sortMode: SortMode = 'size';
+let showRawPaths = false;
 let processSortKey: ProcessSortKey = 'explicit';
 let processSortAsc = false;
 let aliasMap: AliasMap = loadExtensionAliases();
@@ -302,7 +304,11 @@ function matchesSearch(group: MemoryGroup, query: string): boolean {
   if (group.displayName.toLowerCase().includes(q)) return true;
   if (group.fullUrl?.toLowerCase().includes(q)) return true;
   if (group.processNames.some((p) => p.toLowerCase().includes(q))) return true;
-  return group.children.some((c) => c.path.toLowerCase().includes(q));
+  return group.children.some(
+    (c) =>
+      c.path.toLowerCase().includes(q) ||
+      formatReadablePath(c.path).toLowerCase().includes(q)
+  );
 }
 
 function renderViewTabs(): void {
@@ -319,6 +325,7 @@ function renderViewTabs(): void {
   viewProcessesBtn.setAttribute('aria-selected', String(!isGroups));
   categoryFiltersEl.hidden = !isGroups;
   sortSelect.hidden = !isGroups;
+  rawPathsBtn.hidden = !isGroups;
 }
 
 function renderActiveFiltersBar(): void {
@@ -440,8 +447,9 @@ function renderGroupChildren(
     li.className = 'group-path';
 
     const pathEl = document.createElement('span');
-    pathEl.className = 'group-path__raw';
-    pathEl.textContent = child.path;
+    pathEl.className = `group-path__raw${showRawPaths ? '' : ' group-path__raw--readable'}`;
+    pathEl.textContent = showRawPaths ? child.path : formatReadablePath(child.path);
+    pathEl.title = child.path;
 
     const sizeEl = document.createElement('span');
     sizeEl.className = 'group-path__size';
@@ -1120,5 +1128,12 @@ searchInput.addEventListener('input', () => {
 
 sortSelect.addEventListener('change', () => {
   sortMode = sortSelect.value as SortMode;
+  renderMainViews();
+});
+
+rawPathsBtn.addEventListener('click', () => {
+  showRawPaths = !showRawPaths;
+  rawPathsBtn.setAttribute('aria-pressed', String(showRawPaths));
+  rawPathsBtn.classList.toggle('btn--toggle-active', showRawPaths);
   renderMainViews();
 });
