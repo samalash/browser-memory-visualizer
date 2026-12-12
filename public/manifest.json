@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Browser Memory Visualizer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Visualize Firefox memory reports locally. No data leaves your browser.",
   "icons": {
     "48": "icons/icon-48.png",
-    "96": "icons/icon-96.png"
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
   },
   "action": {
     "default_title": "Open Memory Visualizer",
@@ -24,8 +25,8 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "browser-memory-visualizer@local",
-      "strict_min_version": "113.0",
+      "id": "browser-memory-visualizer@samalash.github.io",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["none"]
       }
