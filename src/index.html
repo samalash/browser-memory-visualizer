@@ -97,10 +97,20 @@
         <section id="treemap-section" class="treemap-section">
           <div class="treemap-header">
             <div id="treemap-breadcrumbs" class="treemap-breadcrumbs"></div>
-            <div class="treemap-legend" aria-label="Category color legend">
-              <span class="legend-item"><i class="legend-dot legend-dot--tab"></i>Tabs</span>
-              <span class="legend-item"><i class="legend-dot legend-dot--extension"></i>Extensions</span>
-              <span class="legend-item"><i class="legend-dot legend-dot--system"></i>System</span>
+            <div class="treemap-header__right">
+              <div class="treemap-legend" aria-label="Category color legend">
+                <span class="legend-item"><i class="legend-dot legend-dot--tab"></i>Tabs</span>
+                <span class="legend-item"><i class="legend-dot legend-dot--extension"></i>Extensions</span>
+                <span class="legend-item"><i class="legend-dot legend-dot--system"></i>System</span>
+              </div>
+              <button
+                id="cushion-toggle-btn"
+                type="button"
+                class="btn btn--ghost btn--xs"
+                aria-pressed="false"
+              >
+                Cushion shading
+              </button>
             </div>
           </div>
           <div id="treemap-container" class="treemap-container"></div>

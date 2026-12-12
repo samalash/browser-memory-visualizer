@@ -414,6 +414,13 @@ code {
   margin-bottom: 0.75rem;
 }
 
+.treemap-header__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .treemap-breadcrumbs {
   display: flex;
   flex-wrap: wrap;
@@ -1076,6 +1083,7 @@ code {
 }
 
 .subsystem-chip {
+  font: inherit;
   font-size: 0.74rem;
   padding: 0.16rem 0.48rem;
   border-radius: 0.3rem;
@@ -1083,6 +1091,19 @@ code {
   border: 1px solid var(--border);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.subsystem-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.subsystem-chip--active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--text);
 }
 
 .subsystem-chip strong {
