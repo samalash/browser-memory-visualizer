@@ -23,8 +23,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test
-        run: npm test
+      - name: Test & Coverage
+        run: npm run test:coverage
 
       - name: Build extension
         run: npm run build
