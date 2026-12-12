@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import {
+  analyzeMemoryReport,
+  classifySubsystem,
+  extractTabFullUrl,
+  extractTabInfo,
+  parseProcessInfo,
+} from '../src/parser/memory';
+import { MB, SYNTHETIC_REPORT } from './fixtures/sample-report';
+
+describe('extractTabInfo & extractTabFullUrl', () => {
+  it('handles parentheses, ?id= query params, and embedded URLs without corruption', () => {
+    const rawPath =
+      'explicit/window-objects/top(https:\\\\en.wikipedia.org\\wiki\\Memory_(computing)?id=42&next=https:\\\\example.com\\done, id=901)/active/window(https:\\\\en.wikipedia.org\\wiki\\Other)/dom/element-nodes';
+
+    const info = extractTabInfo(rawPath);
+    expect(info).toEqual({
+      domain: 'en.wikipedia.org',
+      tabId: '901',
+      fullUrl: 'https://en.wikipedia.org/wiki/Memory_(computing)?id=42&next=https://example.com/done',
+    });
+
+    expect(extractTabFullUrl(rawPath)).toBe(
+      'https://en.wikipedia.org/wiki/Memory_(computing)?id=42&next=https://example.com/done'
+    );
+  });
+
+  it('supports about: and file: top windows and ignores top(none)', () => {
+    expect(extractTabInfo('explicit/window-objects/top(about:config, id=7)/dom')).toEqual({
+      domain: 'about:config',
+      tabId: '7',
+      fullUrl: 'about:config',
+    });
+
+    expect(
+      extractTabInfo('explicit/window-objects/top(none)/ghost/window(https:\\\\leak.example)/dom')
+    ).toBeNull();
+  });
+});
+
+describe('parseProcessInfo', () => {
+  it('parses Main Process, webIsolated with origin attrs, webExtensions, and GPU', () => {
+    expect(parseProcessInfo('Main Process (pid 1001)')).toMatchObject({
+      kind: 'main',
+      pid: '1001',
+      label: 'Main Process',
+    });
+
+    expect(
+      parseProcessInfo('webIsolated=https://www.example.com^userContextId=2 (pid 444)')
+    ).toMatchObject({
+      kind: 'web-isolated',
+      pid: '444',
+      domain: 'www.example.com',
+      label: 'example.com',
+      origin: 'https://www.example.com',
+    });
+
+    expect(parseProcessInfo('webExtensions (pid 3001)')).toMatchObject({
+      kind: 'extension',
+      pid: '3001',
+    });
+
+    expect(parseProcessInfo('GPU (pid 4001)')).toMatchObject({
+      kind: 'gpu',
+      pid: '4001',
+    });
+  });
+});
+
+describe('classifySubsystem', () => {
+  it('classifies major Firefox memory subsystems accurately', () => {
+    expect(classifySubsystem('explicit/heap-unclassified')).toBe('heap-unclassified');
+    expect(classifySubsystem('explicit/heap-overhead/bin-unused')).toBe('heap-overhead');
+    expect(classifySubsystem('explicit/window-objects/top(https://a.test, id=1)/js-zone(0x1)/gc-heap')).toBe('js');
+    expect(classifySubsystem('explicit/window-objects/top(https://a.test, id=1)/active/window(x)/dom/element-nodes')).toBe('dom');
+    expect(classifySubsystem('explicit/window-objects/top(https://a.test, id=1)/active/window(x)/layout/style-sheets')).toBe('layout');
+    expect(classifySubsystem('explicit/images/content/raster/used')).toBe('images');
+    expect(classifySubsystem('explicit/workers/workers(a.test)/worker(0x1)/gc-heap')).toBe('workers');
+    expect(classifySubsystem('explicit/gfx/webrender/textures/other')).toBe('gfx');
+    expect(classifySubsystem('explicit/storage/sqlite/places.sqlite/cache-used')).toBe('storage');
+  });
+});
+
+describe('analyzeMemoryReport', () => {
+  it('computes per-process heap-unclassified, Fission attribution, extensions, leaks, and anomalies', () => {
+    const report = analyzeMemoryReport(SYNTHETIC_REPORT, 'synthetic.json.gz');
+
+    // Single-tab webIsolated (pid 2001): 40 (dom) + 20 (js) + 15 (images) + 10 (js-non-window) + 6 (heap-unclassified) = 91 MB
+    const wikiGroup = report.groups.find((g) => g.domain === 'en.wikipedia.org');
+    expect(wikiGroup).toBeDefined();
+    expect(wikiGroup!.totalBytes).toBe(91 * MB);
+    expect(wikiGroup!.subsystemTotals.dom).toBe(40 * MB);
+    expect(wikiGroup!.subsystemTotals.js).toBe(30 * MB);
+    expect(wikiGroup!.subsystemTotals.images).toBe(15 * MB);
+    expect(wikiGroup!.subsystemTotals['heap-unclassified']).toBe(6 * MB);
+
+    // Multi-tab webIsolated (pid 2002): keeps 2 tabs separate + shared process worker bucket
+    const videoGroups = report.groups.filter((g) => g.displayName.startsWith('video.example'));
+    expect(videoGroups).toHaveLength(3); // 2 watch tabs + 1 shared process bucket
+    expect(videoGroups.reduce((s, g) => s + g.totalBytes, 0)).toBe((30 + 25 + 18) * MB);
+
+    // Extensions: 2 individual UUIDs + 1 shared extension runtime
+    const extGroups = report.groups.filter((g) => g.category === 'extension');
+    expect(extGroups).toHaveLength(3);
+    expect(report.categoryTotals.extension).toBe((14 + 8 + 5) * MB);
+
+    // Ghost & Detached windows grouped under leak
+    const ghost = report.groups.find((g) => g.id === 'leak:ghost');
+    expect(ghost?.category).toBe('leak');
+    expect(ghost?.totalBytes).toBe(10 * MB);
+
+    const detached = report.groups.find((g) => g.id === 'leak:detached');
+    expect(detached?.category).toBe('leak');
+    expect(detached?.totalBytes).toBe(6 * MB);
+
+    // System processes: Main Process (12+18+4+5 = 39 MB) and GPU (22 MB)
+    const mainSys = report.groups.find((g) => g.id === 'sys:main');
+    expect(mainSys?.totalBytes).toBe(39 * MB);
+
+    const gpuSys = report.groups.find((g) => g.id === 'sys:gpu');
+    expect(gpuSys?.totalBytes).toBe(22 * MB);
+
+    // Anomalies: ghost windows + detached windows (>= 5 MB) + high heap-unclassified on leak.example
+    const anomalyKinds = report.anomalies.map((a) => a.kind);
+    expect(anomalyKinds).toContain('ghost-windows');
+    expect(anomalyKinds).toContain('detached-windows');
+    expect(anomalyKinds).toContain('high-unclassified');
+
+    // Totals ignore non-explicit and UNITS_COUNT entries
+    expect(report.totalExplicitBytes).toBe((39 + 91 + 73 + 50 + 27 + 22) * MB);
+    expect(report.totalHeapUnclassifiedBytes).toBe((5 + 6 + 34) * MB);
+    expect(report.totalResidentBytes).toBe((80 + 120) * MB);
+  });
+});
