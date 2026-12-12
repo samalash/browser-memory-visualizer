@@ -35,6 +35,7 @@ An offline, zero-permission Firefox (and Gecko fork) Manifest V3 extension that 
 npm install
 npm run typecheck
 npm test
+npm run test:coverage
 npm run build
 npm run lint:ext
 ```
