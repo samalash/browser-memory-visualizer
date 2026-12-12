@@ -49,6 +49,7 @@ export interface MemoryGroup {
   subsystemTotals: Record<SubsystemId, number>;
   children: MemoryLeaf[];
   totalChildCount: number;
+  mergedGroupCount?: number;
 }
 
 export type ProcessKind =
