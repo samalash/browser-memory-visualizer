@@ -54,14 +54,28 @@ export const DEMO_MEMORY_REPORT: RawMemoryReport = {
       amount: 210 * MB,
     },
 
-    // Heavy Web App Tab (Fission single-tab attribution)
-    {
+    // Heavy Web App Tab (Fission single-tab attribution — 18 paths to exercise Show-all toggle)
+    ...[
+      ['dom/element-nodes', 22],
+      ['dom/text-nodes', 12],
+      ['dom/event-targets', 10],
+      ['dom/orphan-nodes', 8],
+      ['dom/media-elements', 7],
+      ['dom/shadow-roots', 7],
+      ['dom/slots', 6],
+      ['dom/performance-entries', 5],
+      ['dom/resize-observers', 5],
+      ['dom/mutation-observers', 4],
+      ['dom/intersection-observers', 4],
+      ['dom/animations', 2],
+      ['dom/other', 2],
+    ].map(([leaf, mb]) => ({
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
-      path: 'explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/active/window(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19)/dom/element-nodes',
+      path: `explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/active/window(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19)/${leaf}`,
       kind: 1,
       units: 0,
-      amount: 94 * MB,
-    },
+      amount: (mb as number) * MB,
+    })),
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
       path: 'explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/js-zone(0x201)/gc-heap/arena-headers',
@@ -290,13 +304,27 @@ export const DEMO_MEMORY_REPORT_AFTER: RawMemoryReport = {
     },
 
     // Heavy Web App Tab grew +95 MB (JS +60 MB, Canvas +35 MB)
-    {
+    ...[
+      ['dom/element-nodes', 22],
+      ['dom/text-nodes', 12],
+      ['dom/event-targets', 10],
+      ['dom/orphan-nodes', 8],
+      ['dom/media-elements', 7],
+      ['dom/shadow-roots', 7],
+      ['dom/slots', 6],
+      ['dom/performance-entries', 5],
+      ['dom/resize-observers', 5],
+      ['dom/mutation-observers', 4],
+      ['dom/intersection-observers', 4],
+      ['dom/animations', 2],
+      ['dom/other', 2],
+    ].map(([leaf, mb]) => ({
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
-      path: 'explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/active/window(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19)/dom/element-nodes',
+      path: `explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/active/window(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19)/${leaf}`,
       kind: 1,
       units: 0,
-      amount: 94 * MB,
-    },
+      amount: (mb as number) * MB,
+    })),
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
       path: 'explicit/window-objects/top(https:\\\\app.designboard.example\\board\\roadmap-q4?id=19, id=301)/js-zone(0x201)/gc-heap/arena-headers',
