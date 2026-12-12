@@ -79,6 +79,21 @@ describe('classifySubsystem', () => {
     expect(classifySubsystem('explicit/workers/workers(a.test)/worker(0x1)/gc-heap')).toBe('workers');
     expect(classifySubsystem('explicit/gfx/webrender/textures/other')).toBe('gfx');
     expect(classifySubsystem('explicit/storage/sqlite/places.sqlite/cache-used')).toBe('storage');
+    expect(
+      classifySubsystem(
+        'explicit/window-objects/top(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html, id=51)/active/window(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html)/js-realm(moz-extension:\\\\11111111-2222-3333-4444-555555555555\\background.html)/classes/class(ArrayBuffer)/objects/non-heap/elements/wasm'
+      )
+    ).toBe('js');
+    expect(
+      classifySubsystem(
+        'explicit/window-objects/top(https:\\\\example.com\\app, id=10)/active/window(https:\\\\example.com\\app)/js-realm(https:\\\\example.com\\app)/classes/objects/gc-heap'
+      )
+    ).toBe('js');
+    expect(
+      classifySubsystem(
+        'explicit/window-objects/top(https:\\\\example.com\\wasm\\demo, id=11)/active/window(https:\\\\example.com\\wasm\\demo)/dom/element-nodes'
+      )
+    ).toBe('dom');
   });
 });
 
