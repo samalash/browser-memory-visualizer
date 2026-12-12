@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decompressMemoryReport, isGzipBytes, parseMemoryReportBuffer } from '../src/parser/decompress';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 async function gzipText(text: string): Promise<ArrayBuffer> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -37,5 +41,11 @@ describe('decompressMemoryReport & parseMemoryReportBuffer', () => {
 
     const wrongShape = new TextEncoder().encode(JSON.stringify({ hello: 'world' }));
     await expect(parseMemoryReportBuffer(wrongShape.buffer)).rejects.toThrow(/reports/i);
+  });
+
+  it('throws a clear error when DecompressionStream is unavailable for gzipped inputs', async () => {
+    const buffer = await gzipText('{"reports":[]}');
+    vi.stubGlobal('DecompressionStream', undefined);
+    await expect(decompressMemoryReport(buffer)).rejects.toThrow(/DecompressionStream/i);
   });
 });

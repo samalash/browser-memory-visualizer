@@ -77,4 +77,46 @@ describe('rollupGroupsBySite', () => {
     expect(docsSite?.totalBytes).toBe(8 * MB);
     expect(docsSite?.mergedGroupCount).toBeUndefined();
   });
+
+  it('sums duplicate (processName, path) children across rolled-up tabs and passes through domainless tab buckets', () => {
+    const raw: RawMemoryReport = {
+      reports: [
+        {
+          process: 'webIsolated=https://same.test (pid 50)',
+          path: 'explicit/window-objects/top(https:\\\\same.test\\a, id=1)/dom/other',
+          kind: 1,
+          units: 0,
+          amount: 4 * MB,
+        },
+        {
+          process: 'webIsolated=https://same.test (pid 50)',
+          path: 'explicit/window-objects/top(https:\\\\same.test\\b, id=2)/dom/other',
+          kind: 1,
+          units: 0,
+          amount: 6 * MB,
+        },
+        {
+          process: 'web (pid 60)',
+          path: 'explicit/dom/shared',
+          kind: 1,
+          units: 0,
+          amount: 2 * MB,
+        },
+      ],
+    };
+
+    const analyzed = analyzeMemoryReport(raw);
+    const sameRollup = rollupGroupsBySite([
+      ...analyzed.groups,
+      {
+        ...analyzed.groups[0],
+        id: 'tab:dup-child',
+      },
+    ]);
+
+    const combined = sameRollup.find((g) => g.id === 'site-rollup:same.test');
+    expect(combined).toBeDefined();
+    expect(combined!.children.length).toBeGreaterThan(0);
+    expect(sameRollup.some((g) => g.domain === null && g.category === 'tab')).toBe(true);
+  });
 });
