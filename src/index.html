@@ -12,7 +12,7 @@
         <div>
           <h1>Browser Memory Visualizer</h1>
           <p class="subtitle">
-            Drop a Firefox <code>memory-report.json.gz</code> (or <code>.json</code>) from
+            Drop a Firefox (or Gecko fork) <code>memory-report.json.gz</code> (or <code>.json</code>) from
             <code>about:memory</code>. 100% offline, zero permissions.
           </p>
         </div>
@@ -30,8 +30,8 @@
         <span class="drop-zone__icon" aria-hidden="true">📊</span>
         <p class="drop-zone__title">Drag &amp; drop your Firefox memory report</p>
         <p class="drop-zone__hint">
-          Export <code>memory-report.json.gz</code> from Firefox
-          <code>about:memory</code> → <em>Measure and save…</em>
+          Export <code>memory-report.json.gz</code> from Firefox or a Gecko fork
+          (<code>about:memory</code> → <em>Measure and save…</em>)
         </p>
         <div class="drop-zone__actions">
           <label class="btn btn--primary">
@@ -166,7 +166,7 @@
                 id="search-input"
                 type="search"
                 class="search-input"
-                placeholder="Filter by site, URL, extension, or path…"
+                placeholder="Filter sites, extensions, paths…"
                 aria-label="Filter memory groups"
               />
               <select id="sort-select" class="sort-select" aria-label="Sort memory groups">

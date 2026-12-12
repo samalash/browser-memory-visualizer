@@ -872,12 +872,20 @@ function renderProcessesTable(): void {
   const tbody = document.createElement('tbody');
   for (const proc of list) {
     const tr = document.createElement('tr');
+    tr.tabIndex = 0;
     tr.title = 'Click to filter groups in this process';
-    tr.addEventListener('click', () => {
+    const activateProcessRow = () => {
       activeProcessFilter = proc.label;
       viewMode = 'groups';
       renderViewTabs();
       renderMainViews();
+    };
+    tr.addEventListener('click', activateProcessRow);
+    tr.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        activateProcessRow();
+      }
     });
 
     const tdLabel = document.createElement('td');
@@ -1270,4 +1278,50 @@ cushionToggleBtn.addEventListener('click', () => {
   saveCushionPreference(next);
   cushionToggleBtn.setAttribute('aria-pressed', String(next));
   cushionToggleBtn.classList.toggle('btn--toggle-active', next);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (dashboardEl.hidden) return;
+  const target = event.target as HTMLElement | null;
+  const isEditing =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    Boolean(target?.isContentEditable);
+
+  if (event.key === '/' && !isEditing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    searchInput.focus();
+    searchInput.select();
+    return;
+  }
+
+  if (event.key === 'Escape' && target === searchInput) {
+    if (searchQuery) {
+      searchQuery = '';
+      searchInput.value = '';
+      renderMainViews();
+    } else {
+      searchInput.blur();
+    }
+    return;
+  }
+
+  if (
+    (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+    target instanceof HTMLElement &&
+    target.classList.contains('group__summary') &&
+    resultsListEl.contains(target)
+  ) {
+    const summaries = [...resultsListEl.querySelectorAll<HTMLElement>('.group__summary')];
+    const idx = summaries.indexOf(target);
+    if (idx !== -1 && summaries.length > 0) {
+      event.preventDefault();
+      const nextIdx =
+        event.key === 'ArrowDown'
+          ? (idx + 1) % summaries.length
+          : (idx - 1 + summaries.length) % summaries.length;
+      summaries[nextIdx].focus();
+    }
+  }
 });

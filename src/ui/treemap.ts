@@ -76,6 +76,8 @@ export class MemoryTreemap {
   private readonly onSelectSubsystem?: (groupId: string, subsystem: SubsystemId | null) => void;
   private readonly onZoomChange?: (zoomedGroupId: string | null) => void;
   private readonly resizeObserver: ResizeObserver;
+  private readonly colorSchemeMedia: MediaQueryList | null;
+  private readonly onColorSchemeChange: () => void;
 
   private items: TreemapItem[] = [];
   private zoomedGroupId: string | null = null;
@@ -124,6 +126,15 @@ export class MemoryTreemap {
       });
     });
     this.resizeObserver.observe(this.container);
+
+    this.colorSchemeMedia =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: light)')
+        : null;
+    this.onColorSchemeChange = () => {
+      this.render();
+    };
+    this.colorSchemeMedia?.addEventListener?.('change', this.onColorSchemeChange);
   }
 
   public setData(items: TreemapItem[], preserveZoom = true): void {
@@ -198,6 +209,7 @@ export class MemoryTreemap {
       this.resizeRafId = null;
     }
     this.resizeObserver.disconnect();
+    this.colorSchemeMedia?.removeEventListener?.('change', this.onColorSchemeChange);
   }
 
   private bindEvents(): void {
@@ -504,11 +516,16 @@ export class MemoryTreemap {
     this.draw();
   }
 
+  private getThemeColor(varName: string, fallback: string): string {
+    const val = getComputedStyle(this.container).getPropertyValue(varName).trim();
+    return val || fallback;
+  }
+
   private drawEmpty(width: number, height: number): void {
     this.ctx.clearRect(0, 0, width, height);
-    this.ctx.fillStyle = '#141d2b';
+    this.ctx.fillStyle = this.getThemeColor('--treemap-empty-bg', '#141d2b');
     this.ctx.fillRect(0, 0, width, height);
-    this.ctx.fillStyle = '#9aa8bc';
+    this.ctx.fillStyle = this.getThemeColor('--treemap-empty-text', '#9aa8bc');
     this.ctx.font = '14px system-ui, -apple-system, sans-serif';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
@@ -530,7 +547,7 @@ export class MemoryTreemap {
     const height = this.canvas.clientHeight || 320;
 
     this.ctx.clearRect(0, 0, width, height);
-    this.ctx.fillStyle = '#0c121b';
+    this.ctx.fillStyle = this.getThemeColor('--treemap-bg', '#0c121b');
     this.ctx.fillRect(0, 0, width, height);
 
     if (this.leaves.length === 0) return;
