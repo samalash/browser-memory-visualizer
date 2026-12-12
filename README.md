@@ -39,6 +39,13 @@ To load the built extension temporarily in Firefox:
 2. Open `about:debugging#/runtime/this-firefox`.
 3. Click **Load Temporary Add-on…** and select `dist/manifest.json`.
 
+### Git Hooks & Commit Format
+
+Running `npm install` (via `npm run prepare`) automatically configures Git to use `.githooks/`:
+
+- **`pre-commit`:** Runs `npm run typecheck` and `npm test` before committing.
+- **`commit-msg`:** Enforces [Conventional Commits](https://www.conventionalcommits.org/) (`<type>(<optional-scope>): <description>`, e.g., `feat(ui): add category badges` or `chore: update deps`). CI also validates PR titles on pull requests.
+
 ## Project Structure
 
 ```text
