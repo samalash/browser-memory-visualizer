@@ -1,5 +1,5 @@
 import { hierarchy, treemap, treemapSquarify, type HierarchyRectangularNode } from 'd3-hierarchy';
-import { formatBytes, formatPercent, formatSignedBytes } from '../format';
+import { formatBytes, formatPercent, formatReadablePath, formatSignedBytes } from '../format';
 import { ALL_SUBSYSTEMS, SUBSYSTEM_LABELS } from '../parser/memory';
 import type { GroupCategory, MemoryGroup, SubsystemId } from '../parser/types';
 
@@ -19,6 +19,8 @@ interface TreeNodeData {
   category?: GroupCategory;
   subsystem?: SubsystemId;
   deltaBytes?: number;
+  rawPath?: string;
+  processName?: string;
   group?: MemoryGroup;
   children?: TreeNodeData[];
 }
@@ -28,8 +30,11 @@ export interface TreemapOptions {
   breadcrumbEl: HTMLElement;
   tooltipEl: HTMLElement;
   onSelectGroup: (groupId: string) => void;
+  onSelectSubsystem?: (groupId: string, subsystem: SubsystemId | null) => void;
   onZoomChange?: (zoomedGroupId: string | null) => void;
 }
+
+const MAX_PATH_TILES = 40;
 
 const CATEGORY_PALETTE: Record<GroupCategory, [string, string]> = {
   tab: ['#1d4ed8', '#3b82f6'],
@@ -68,13 +73,17 @@ export class MemoryTreemap {
   private readonly breadcrumbEl: HTMLElement;
   private readonly tooltipEl: HTMLElement;
   private readonly onSelectGroup: (groupId: string) => void;
+  private readonly onSelectSubsystem?: (groupId: string, subsystem: SubsystemId | null) => void;
   private readonly onZoomChange?: (zoomedGroupId: string | null) => void;
   private readonly resizeObserver: ResizeObserver;
 
   private items: TreemapItem[] = [];
   private zoomedGroupId: string | null = null;
+  private zoomedSubsystem: SubsystemId | null = null;
+  private cushionShading = false;
   private leaves: HierarchyRectangularNode<TreeNodeData>[] = [];
   private hoveredLeaf: HierarchyRectangularNode<TreeNodeData> | null = null;
+  private focusedLeafIndex = -1;
   private totalRootBytes = 0;
   private resizeRafId: number | null = null;
   private lastMeasuredWidth = 0;
@@ -84,6 +93,7 @@ export class MemoryTreemap {
     this.breadcrumbEl = options.breadcrumbEl;
     this.tooltipEl = options.tooltipEl;
     this.onSelectGroup = options.onSelectGroup;
+    this.onSelectSubsystem = options.onSelectSubsystem;
     this.onZoomChange = options.onZoomChange;
 
     this.canvas = document.createElement('canvas');
@@ -118,10 +128,21 @@ export class MemoryTreemap {
 
   public setData(items: TreemapItem[], preserveZoom = true): void {
     this.items = items.filter((item) => item.bytes > 0);
-    if (!preserveZoom || !this.items.some((item) => item.id === this.zoomedGroupId)) {
+    const zoomedItem =
+      preserveZoom && this.zoomedGroupId
+        ? this.items.find((item) => item.id === this.zoomedGroupId) ?? null
+        : null;
+    if (!zoomedItem) {
       this.zoomedGroupId = null;
+      this.zoomedSubsystem = null;
+    } else if (
+      this.zoomedSubsystem &&
+      zoomedItem.group.subsystemTotals[this.zoomedSubsystem] <= 0
+    ) {
+      this.zoomedSubsystem = null;
     }
     this.hoveredLeaf = null;
+    this.focusedLeafIndex = -1;
     this.hideTooltip();
     this.render();
   }
@@ -131,7 +152,23 @@ export class MemoryTreemap {
       return;
     }
     this.zoomedGroupId = groupId;
+    this.zoomedSubsystem = null;
     this.hoveredLeaf = null;
+    this.focusedLeafIndex = -1;
+    this.hideTooltip();
+    this.onZoomChange?.(groupId);
+    this.render();
+  }
+
+  public zoomToSubsystem(groupId: string, subsystem: SubsystemId | null): void {
+    const item = this.items.find((entry) => entry.id === groupId);
+    if (!item) return;
+    if (subsystem && item.group.subsystemTotals[subsystem] <= 0) return;
+
+    this.zoomedGroupId = groupId;
+    this.zoomedSubsystem = subsystem;
+    this.hoveredLeaf = null;
+    this.focusedLeafIndex = -1;
     this.hideTooltip();
     this.onZoomChange?.(groupId);
     this.render();
@@ -139,6 +176,20 @@ export class MemoryTreemap {
 
   public getZoomedGroupId(): string | null {
     return this.zoomedGroupId;
+  }
+
+  public getZoomedSubsystem(): SubsystemId | null {
+    return this.zoomedSubsystem;
+  }
+
+  public setCushionShading(enabled: boolean): void {
+    if (this.cushionShading === enabled) return;
+    this.cushionShading = enabled;
+    this.draw();
+  }
+
+  public isCushionShadingEnabled(): boolean {
+    return this.cushionShading;
   }
 
   public destroy(): void {
@@ -184,20 +235,82 @@ export class MemoryTreemap {
       const y = event.clientY - rect.top;
       const hit = this.hitTest(x, y);
       if (!hit) return;
+      this.activateLeaf(hit);
+    });
 
-      if (!this.zoomedGroupId && hit.data.id) {
-        this.zoomToGroup(hit.data.id);
-        this.onSelectGroup(hit.data.id);
-      } else if (this.zoomedGroupId) {
-        this.onSelectGroup(this.zoomedGroupId);
+    this.canvas.addEventListener('blur', () => {
+      if (this.focusedLeafIndex !== -1) {
+        this.focusedLeafIndex = -1;
+        this.draw();
+      }
+      if (!this.hoveredLeaf) {
+        this.hideTooltip();
       }
     });
 
     this.canvas.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && this.zoomedGroupId) {
-        this.zoomToGroup(null);
+      if (event.key === 'Escape') {
+        if (this.zoomedGroupId && this.zoomedSubsystem) {
+          const gid = this.zoomedGroupId;
+          this.zoomToSubsystem(gid, null);
+          this.onSelectSubsystem?.(gid, null);
+        } else if (this.zoomedGroupId) {
+          const prevGroupId = this.zoomedGroupId;
+          this.zoomToGroup(null);
+          this.onSelectSubsystem?.(prevGroupId, null);
+        }
+        return;
+      }
+
+      if (this.leaves.length === 0) return;
+
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        this.focusedLeafIndex =
+          this.focusedLeafIndex < 0 ? 0 : (this.focusedLeafIndex + 1) % this.leaves.length;
+        this.draw();
+        this.showTooltipForLeafCenter(this.leaves[this.focusedLeafIndex]);
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        this.focusedLeafIndex =
+          this.focusedLeafIndex <= 0 ? this.leaves.length - 1 : this.focusedLeafIndex - 1;
+        this.draw();
+        this.showTooltipForLeafCenter(this.leaves[this.focusedLeafIndex]);
+        return;
+      }
+
+      if ((event.key === 'Enter' || event.key === ' ') && this.focusedLeafIndex >= 0) {
+        event.preventDefault();
+        const leaf = this.leaves[this.focusedLeafIndex];
+        if (leaf) {
+          this.activateLeaf(leaf);
+        }
       }
     });
+  }
+
+  private activateLeaf(hit: HierarchyRectangularNode<TreeNodeData>): void {
+    if (!this.zoomedGroupId && hit.data.id) {
+      this.zoomToGroup(hit.data.id);
+      this.onSelectGroup(hit.data.id);
+    } else if (this.zoomedGroupId && !this.zoomedSubsystem && hit.data.subsystem) {
+      const gid = this.zoomedGroupId;
+      this.zoomToSubsystem(gid, hit.data.subsystem);
+      this.onSelectSubsystem?.(gid, hit.data.subsystem);
+    } else if (this.zoomedGroupId) {
+      this.onSelectGroup(this.zoomedGroupId);
+    }
+  }
+
+  private showTooltipForLeafCenter(leaf: HierarchyRectangularNode<TreeNodeData> | undefined): void {
+    if (!leaf) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = rect.left + (leaf.x0 + leaf.x1) / 2;
+    const cy = rect.top + (leaf.y0 + leaf.y1) / 2;
+    this.showTooltip(leaf, cx, cy);
   }
 
   private hitTest(x: number, y: number): HierarchyRectangularNode<TreeNodeData> | null {
@@ -214,6 +327,39 @@ export class MemoryTreemap {
     const zoomedItem = this.zoomedGroupId
       ? this.items.find((item) => item.id === this.zoomedGroupId) ?? null
       : null;
+
+    if (zoomedItem && this.zoomedSubsystem) {
+      const matching = zoomedItem.group.children.filter(
+        (child) => child.subsystem === this.zoomedSubsystem && child.bytes > 0
+      );
+      const top = matching.slice(0, MAX_PATH_TILES);
+      const children: TreeNodeData[] = top.map((child) => ({
+        name: formatReadablePath(child.path),
+        value: child.bytes,
+        subsystem: child.subsystem,
+        category: zoomedItem.category,
+        rawPath: child.path,
+        processName: child.processName,
+        group: zoomedItem.group,
+      }));
+      if (matching.length > MAX_PATH_TILES) {
+        const rest = matching.slice(MAX_PATH_TILES);
+        const restBytes = rest.reduce((sum, c) => sum + c.bytes, 0);
+        if (restBytes > 0) {
+          children.push({
+            name: `Other ${rest.length} paths`,
+            value: restBytes,
+            subsystem: this.zoomedSubsystem,
+            category: zoomedItem.category,
+            group: zoomedItem.group,
+          });
+        }
+      }
+      return {
+        name: SUBSYSTEM_LABELS[this.zoomedSubsystem],
+        children,
+      };
+    }
 
     if (zoomedItem) {
       const children: TreeNodeData[] = [];
@@ -259,11 +405,43 @@ export class MemoryTreemap {
     rootBtn.className = 'treemap-crumb' + (zoomedItem ? '' : ' treemap-crumb--active');
     rootBtn.textContent = 'All Memory';
     rootBtn.addEventListener('click', () => {
-      if (this.zoomedGroupId) this.zoomToGroup(null);
+      if (this.zoomedGroupId) {
+        const prevGroupId = this.zoomedGroupId;
+        this.zoomToGroup(null);
+        this.onSelectSubsystem?.(prevGroupId, null);
+      }
     });
     this.breadcrumbEl.append(rootBtn);
 
-    if (zoomedItem) {
+    if (zoomedItem && this.zoomedSubsystem) {
+      const sep1 = document.createElement('span');
+      sep1.className = 'treemap-crumb__sep';
+      sep1.textContent = '›';
+
+      const groupBtn = document.createElement('button');
+      groupBtn.type = 'button';
+      groupBtn.className = 'treemap-crumb';
+      groupBtn.textContent = `${zoomedItem.label} (${formatBytes(zoomedItem.bytes)})`;
+      groupBtn.addEventListener('click', () => {
+        this.zoomToSubsystem(zoomedItem.id, null);
+        this.onSelectSubsystem?.(zoomedItem.id, null);
+      });
+
+      const sep2 = document.createElement('span');
+      sep2.className = 'treemap-crumb__sep';
+      sep2.textContent = '›';
+
+      const subBytes = zoomedItem.group.subsystemTotals[this.zoomedSubsystem];
+      const subSpan = document.createElement('span');
+      subSpan.className = 'treemap-crumb treemap-crumb--active';
+      subSpan.textContent = `${SUBSYSTEM_LABELS[this.zoomedSubsystem]} (${formatBytes(subBytes)} · Top paths)`;
+
+      const hint = document.createElement('span');
+      hint.className = 'treemap-crumb__hint';
+      hint.textContent = 'Press Esc to go back';
+
+      this.breadcrumbEl.append(sep1, groupBtn, sep2, subSpan, hint);
+    } else if (zoomedItem) {
       const sep = document.createElement('span');
       sep.className = 'treemap-crumb__sep';
       sep.textContent = '›';
@@ -274,13 +452,13 @@ export class MemoryTreemap {
 
       const hint = document.createElement('span');
       hint.className = 'treemap-crumb__hint';
-      hint.textContent = 'Click "All Memory" or press Esc to zoom out';
+      hint.textContent = 'Click a subsystem tile to zoom into paths · Esc to zoom out';
 
       this.breadcrumbEl.append(sep, currentSpan, hint);
     } else if (this.items.length > 0) {
       const hint = document.createElement('span');
       hint.className = 'treemap-crumb__hint';
-      hint.textContent = 'Click any tile to inspect its subsystems';
+      hint.textContent = 'Click any tile to inspect its subsystems (or use arrow keys + Enter)';
       this.breadcrumbEl.append(hint);
     }
   }
@@ -357,24 +535,47 @@ export class MemoryTreemap {
 
     if (this.leaves.length === 0) return;
     const maxVal = this.leaves[0]?.value ?? 0;
+    const focusedLeaf =
+      this.focusedLeafIndex >= 0 ? this.leaves[this.focusedLeafIndex] ?? null : null;
 
     for (const leaf of this.leaves) {
       const w = leaf.x1 - leaf.x0;
       const h = leaf.y1 - leaf.y0;
       if (w < 1 || h < 1) continue;
 
-      const isHovered = leaf === this.hoveredLeaf;
+      const isActive = leaf === this.hoveredLeaf || leaf === focusedLeaf;
       const fill = this.getLeafFillColor(leaf, maxVal);
 
       this.ctx.fillStyle = fill;
       this.ctx.fillRect(leaf.x0, leaf.y0, w, h);
 
-      // Subtle glossy top highlight
-      this.ctx.fillStyle = isHovered ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)';
-      this.ctx.fillRect(leaf.x0, leaf.y0, w, Math.min(4, h));
+      if (this.cushionShading && w >= 4 && h >= 4) {
+        const vGrad = this.ctx.createLinearGradient(leaf.x0, leaf.y0, leaf.x0, leaf.y1);
+        vGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+        vGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
+        vGrad.addColorStop(1, 'rgba(0, 0, 0, 0.3)');
+        this.ctx.fillStyle = vGrad;
+        this.ctx.fillRect(leaf.x0, leaf.y0, w, h);
 
-      this.ctx.strokeStyle = isHovered ? '#ffffff' : 'rgba(10, 14, 22, 0.72)';
-      this.ctx.lineWidth = isHovered ? 2 : 1;
+        const hGrad = this.ctx.createLinearGradient(leaf.x0, leaf.y0, leaf.x1, leaf.y0);
+        hGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+        hGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+        hGrad.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+        this.ctx.fillStyle = hGrad;
+        this.ctx.fillRect(leaf.x0, leaf.y0, w, h);
+
+        if (isActive) {
+          this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+          this.ctx.fillRect(leaf.x0, leaf.y0, w, h);
+        }
+      } else {
+        // Subtle glossy top highlight
+        this.ctx.fillStyle = isActive ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)';
+        this.ctx.fillRect(leaf.x0, leaf.y0, w, Math.min(4, h));
+      }
+
+      this.ctx.strokeStyle = isActive ? '#ffffff' : 'rgba(10, 14, 22, 0.72)';
+      this.ctx.lineWidth = isActive ? 2 : 1;
       this.ctx.strokeRect(leaf.x0 + 0.5, leaf.y0 + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
 
       if (w >= 54 && h >= 24) {
@@ -451,6 +652,20 @@ export class MemoryTreemap {
         : `${formatBytes(value)} · ${pct}`;
 
     this.tooltipEl.append(title, metric);
+
+    if (leaf.data.rawPath) {
+      const rawEl = document.createElement('div');
+      rawEl.className = 'treemap-tooltip__url';
+      rawEl.textContent = leaf.data.rawPath;
+      this.tooltipEl.append(rawEl);
+    }
+
+    if (leaf.data.processName) {
+      const procEl = document.createElement('div');
+      procEl.className = 'treemap-tooltip__subs';
+      procEl.textContent = `Process: ${leaf.data.processName}`;
+      this.tooltipEl.append(procEl);
+    }
 
     if (leaf.data.group?.fullUrl && !leaf.data.subsystem) {
       const url = document.createElement('div');

@@ -49,6 +49,7 @@ const subsystemPillsEl = document.getElementById('subsystem-pills') as HTMLEleme
 const treemapBreadcrumbsEl = document.getElementById('treemap-breadcrumbs') as HTMLElement;
 const treemapContainerEl = document.getElementById('treemap-container') as HTMLElement;
 const treemapTooltipEl = document.getElementById('treemap-tooltip') as HTMLElement;
+const cushionToggleBtn = document.getElementById('cushion-toggle-btn') as HTMLButtonElement;
 const viewSwitcherEl = document.getElementById('view-switcher') as HTMLElement;
 const viewGroupsBtn = document.getElementById('view-groups-btn') as HTMLButtonElement;
 const viewProcessesBtn = document.getElementById('view-processes-btn') as HTMLButtonElement;
@@ -77,31 +78,89 @@ let showRawPaths = false;
 let processSortKey: ProcessSortKey = 'explicit';
 let processSortAsc = false;
 let aliasMap: AliasMap = loadExtensionAliases();
+const CUSHION_STORAGE_KEY = 'bmv.treemapCushion.v1';
+
+function loadCushionPreference(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(CUSHION_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveCushionPreference(enabled: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(CUSHION_STORAGE_KEY, String(enabled));
+  } catch {
+    // Ignore storage quota or disabled storage errors
+  }
+}
+
 const expandedAllPaths = new Set<string>();
 const openGroupIds = new Set<string>();
 const groupElementById = new Map<string, HTMLDetailsElement>();
+const groupSubsystemFilter = new Map<string, SubsystemId>();
+const groupDataById = new Map<string, MemoryGroup>();
 
 let activeWorker: Worker | null = null;
 let requestSeq = 0;
+
+function focusGroupCard(groupId: string): void {
+  if (viewMode !== 'groups') {
+    viewMode = 'groups';
+    renderViewTabs();
+    renderMainViews();
+  }
+  const card = groupElementById.get(groupId);
+  if (!card) return;
+  card.open = true;
+  openGroupIds.add(groupId);
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  card.classList.add('group--highlighted');
+  window.setTimeout(() => card.classList.remove('group--highlighted'), 1400);
+}
+
+function updateCardSubsystemFilterUI(groupId: string): void {
+  const card = groupElementById.get(groupId);
+  const group = groupDataById.get(groupId);
+  if (!card || !group) return;
+
+  const activeSub = groupSubsystemFilter.get(groupId) ?? null;
+  const chips = card.querySelectorAll<HTMLButtonElement>('.subsystem-chip');
+  for (const chip of chips) {
+    const isMatch = chip.dataset.subsystem === activeSub;
+    chip.classList.toggle('subsystem-chip--active', isMatch);
+    chip.setAttribute('aria-pressed', String(isMatch));
+  }
+
+  const childrenWrap = card.querySelector<HTMLElement>('.group__children-wrap');
+  if (childrenWrap) {
+    renderGroupChildren(group, groupId, childrenWrap);
+  }
+}
 
 const treemap = new MemoryTreemap({
   container: treemapContainerEl,
   breadcrumbEl: treemapBreadcrumbsEl,
   tooltipEl: treemapTooltipEl,
   onSelectGroup: (groupId) => {
-    if (viewMode !== 'groups') {
-      viewMode = 'groups';
-      renderViewTabs();
-      renderMainViews();
+    focusGroupCard(groupId);
+  },
+  onSelectSubsystem: (groupId, subsystem) => {
+    if (subsystem) {
+      groupSubsystemFilter.set(groupId, subsystem);
+      focusGroupCard(groupId);
+    } else {
+      groupSubsystemFilter.delete(groupId);
     }
-    const card = groupElementById.get(groupId);
-    if (!card) return;
-    card.open = true;
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    card.classList.add('group--highlighted');
-    window.setTimeout(() => card.classList.remove('group--highlighted'), 1400);
+    updateCardSubsystemFilterUI(groupId);
   },
 });
+
+const initialCushion = loadCushionPreference();
+treemap.setCushionShading(initialCushion);
+cushionToggleBtn.setAttribute('aria-pressed', String(initialCushion));
+cushionToggleBtn.classList.toggle('btn--toggle-active', initialCushion);
 
 function showStatus(message: string, type: 'info' | 'error' | 'success' = 'info'): void {
   statusEl.hidden = false;
@@ -416,7 +475,7 @@ function renderCategoryFilters(): void {
   }
 }
 
-function renderSubsystemChips(group: MemoryGroup): HTMLDivElement | null {
+function renderSubsystemChips(group: MemoryGroup, groupId: string): HTMLDivElement | null {
   const entries = ALL_SUBSYSTEMS.map((id) => ({
     id,
     label: SUBSYSTEM_LABELS[id],
@@ -429,13 +488,27 @@ function renderSubsystemChips(group: MemoryGroup): HTMLDivElement | null {
 
   const strip = document.createElement('div');
   strip.className = 'subsystem-strip';
+  const activeSub = groupSubsystemFilter.get(groupId) ?? null;
 
   for (const item of entries) {
-    const chip = document.createElement('span');
-    chip.className = 'subsystem-chip';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.dataset.subsystem = item.id;
+    const isActive = activeSub === item.id;
+    chip.className = `subsystem-chip${isActive ? ' subsystem-chip--active' : ''}`;
+    chip.setAttribute('aria-pressed', String(isActive));
+    chip.title = `Filter paths in this card to ${item.label}`;
     const val = document.createElement('strong');
     val.textContent = formatBytes(item.bytes);
     chip.append(`${item.label}: `, val);
+    chip.addEventListener('click', () => {
+      if (groupSubsystemFilter.get(groupId) === item.id) {
+        groupSubsystemFilter.delete(groupId);
+      } else {
+        groupSubsystemFilter.set(groupId, item.id);
+      }
+      updateCardSubsystemFilterUI(groupId);
+    });
     strip.append(chip);
   }
 
@@ -450,9 +523,16 @@ function renderGroupChildren(
   const list = document.createElement('ol');
   list.className = 'group__paths';
 
+  const activeSub = groupSubsystemFilter.get(groupId) ?? null;
+  const filteredChildren = activeSub
+    ? group.children.filter((c) => c.subsystem === activeSub)
+    : group.children;
+
   const showAll = expandedAllPaths.has(groupId);
-  const visible = showAll ? group.children : group.children.slice(0, MAX_CHILDREN_PER_GROUP);
-  const hiddenCount = group.totalChildCount - visible.length;
+  const visible = showAll
+    ? filteredChildren
+    : filteredChildren.slice(0, MAX_CHILDREN_PER_GROUP);
+  const hiddenCount = filteredChildren.length - visible.length;
 
   for (const child of visible) {
     const li = document.createElement('li');
@@ -477,15 +557,15 @@ function renderGroupChildren(
   const fragment = document.createDocumentFragment();
   fragment.append(list);
 
-  if (group.totalChildCount > MAX_CHILDREN_PER_GROUP) {
+  if (filteredChildren.length > MAX_CHILDREN_PER_GROUP) {
     const wrap = document.createElement('div');
     wrap.className = 'group__more-wrap';
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'btn btn--ghost btn--xs';
     toggleBtn.textContent = showAll
-      ? 'Show top 15 paths'
-      : `Show all ${group.totalChildCount} paths (+${hiddenCount} hidden)`;
+      ? `Show top ${MAX_CHILDREN_PER_GROUP} paths`
+      : `Show all ${filteredChildren.length} paths (+${hiddenCount} hidden)`;
     toggleBtn.addEventListener('click', () => {
       if (expandedAllPaths.has(groupId)) {
         expandedAllPaths.delete(groupId);
@@ -508,6 +588,7 @@ function createGroupCard(
   diffItem?: DiffItem
 ): HTMLDetailsElement {
   const cardId = diffItem ? diffItem.key : group.id;
+  groupDataById.set(cardId, group);
   const details = document.createElement('details');
   details.className = `group group--${group.category}`;
   details.open = openGroupIds.has(cardId);
@@ -705,7 +786,7 @@ function createGroupCard(
   detailsBar.append(actions);
   details.append(detailsBar);
 
-  const subChips = renderSubsystemChips(group);
+  const subChips = renderSubsystemChips(group, cardId);
   if (subChips) details.append(subChips);
 
   const childrenWrap = document.createElement('div');
@@ -870,6 +951,7 @@ function renderMainViews(): void {
   resultsListEl.hidden = false;
   processesViewEl.hidden = true;
   groupElementById.clear();
+  groupDataById.clear();
   resultsListEl.replaceChildren();
 
   if (diffReport) {
@@ -986,6 +1068,7 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
     searchInput.value = '';
     expandedAllPaths.clear();
     openGroupIds.clear();
+    groupSubsystemFilter.clear();
   }
 
   renderToolbar();
@@ -1179,4 +1262,12 @@ rawPathsBtn.addEventListener('click', () => {
   rawPathsBtn.setAttribute('aria-pressed', String(showRawPaths));
   rawPathsBtn.classList.toggle('btn--toggle-active', showRawPaths);
   renderMainViews();
+});
+
+cushionToggleBtn.addEventListener('click', () => {
+  const next = !treemap.isCushionShadingEnabled();
+  treemap.setCushionShading(next);
+  saveCushionPreference(next);
+  cushionToggleBtn.setAttribute('aria-pressed', String(next));
+  cushionToggleBtn.classList.toggle('btn--toggle-active', next);
 });
