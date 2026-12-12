@@ -71,6 +71,7 @@ let processSortKey: ProcessSortKey = 'explicit';
 let processSortAsc = false;
 let aliasMap: AliasMap = loadExtensionAliases();
 const expandedAllPaths = new Set<string>();
+const openGroupIds = new Set<string>();
 const groupElementById = new Map<string, HTMLDetailsElement>();
 
 let activeWorker: Worker | null = null;
@@ -422,7 +423,11 @@ function renderSubsystemChips(group: MemoryGroup): HTMLDivElement | null {
   return strip;
 }
 
-function renderGroupChildren(group: MemoryGroup, groupId: string): DocumentFragment {
+function renderGroupChildren(
+  group: MemoryGroup,
+  groupId: string,
+  container: HTMLElement
+): void {
   const list = document.createElement('ol');
   list.className = 'group__paths';
 
@@ -467,13 +472,13 @@ function renderGroupChildren(group: MemoryGroup, groupId: string): DocumentFragm
       } else {
         expandedAllPaths.add(groupId);
       }
-      renderMainViews();
+      renderGroupChildren(group, groupId, container);
     });
     wrap.append(toggleBtn);
     fragment.append(wrap);
   }
 
-  return fragment;
+  container.replaceChildren(fragment);
 }
 
 function createGroupCard(
@@ -485,6 +490,14 @@ function createGroupCard(
   const cardId = diffItem ? diffItem.key : group.id;
   const details = document.createElement('details');
   details.className = `group group--${group.category}`;
+  details.open = openGroupIds.has(cardId);
+  details.addEventListener('toggle', () => {
+    if (details.open) {
+      openGroupIds.add(cardId);
+    } else {
+      openGroupIds.delete(cardId);
+    }
+  });
   groupElementById.set(cardId, details);
 
   const summary = document.createElement('summary');
@@ -663,7 +676,10 @@ function createGroupCard(
   const subChips = renderSubsystemChips(group);
   if (subChips) details.append(subChips);
 
-  details.append(renderGroupChildren(group, cardId));
+  const childrenWrap = document.createElement('div');
+  childrenWrap.className = 'group__children-wrap';
+  renderGroupChildren(group, cardId, childrenWrap);
+  details.append(childrenWrap);
   return details;
 }
 
@@ -932,6 +948,7 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
     searchQuery = '';
     searchInput.value = '';
     expandedAllPaths.clear();
+    openGroupIds.clear();
   }
 
   renderToolbar();
