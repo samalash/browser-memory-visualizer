@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepare": "node scripts/setup-hooks.mjs"
   },
   "devDependencies": {
     "@types/d3-hierarchy": "^3.1.7",
