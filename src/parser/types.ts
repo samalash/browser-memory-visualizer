@@ -42,6 +42,8 @@ export interface MemoryGroup {
   fullUrl: string | null;
   domain: string | null;
   extensionUuid: string | null;
+  extensionAddonId: string | null;
+  extensionAutoName: string | null;
   processNames: string[];
   totalBytes: number;
   subsystemTotals: Record<SubsystemId, number>;

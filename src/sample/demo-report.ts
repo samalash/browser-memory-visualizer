@@ -92,10 +92,17 @@ export const DEMO_MEMORY_REPORT: RawMemoryReport = {
     },
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
+      path: 'explicit/js-non-window/zones/zone(0x901)/realm([Expanded Principal [https:\\\\app.designboard.example\\board\\roadmap-q4, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Sample Ad Blocker" (ID: sample-blocker@example.org, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap',
+      kind: 1,
+      units: 0,
+      amount: 8 * MB,
+    },
+    {
+      process: 'webIsolated=https://app.designboard.example (pid 5210)',
       path: 'heap-allocated',
       kind: 2,
       units: 0,
-      amount: 298 * MB,
+      amount: 306 * MB,
     },
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
@@ -320,10 +327,17 @@ export const DEMO_MEMORY_REPORT_AFTER: RawMemoryReport = {
     },
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
+      path: 'explicit/js-non-window/zones/zone(0x901)/realm([Expanded Principal [https:\\\\app.designboard.example\\board\\roadmap-q4, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Sample Ad Blocker" (ID: sample-blocker@example.org, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/scripts/gc-heap',
+      kind: 1,
+      units: 0,
+      amount: 10 * MB,
+    },
+    {
+      process: 'webIsolated=https://app.designboard.example (pid 5210)',
       path: 'heap-allocated',
       kind: 2,
       units: 0,
-      amount: 358 * MB,
+      amount: 368 * MB,
     },
     {
       process: 'webIsolated=https://app.designboard.example (pid 5210)',
