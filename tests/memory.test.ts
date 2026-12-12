@@ -219,4 +219,20 @@ describe('analyzeMemoryReport', () => {
     expect(extGroup?.extensionAddonId).toBe('guard@example.org');
     expect(extGroup?.totalBytes).toBe(22 * MB);
   });
+
+  it('uses fork-neutral Browser System fallback for unknown system processes', () => {
+    const report = analyzeMemoryReport({
+      reports: [
+        {
+          process: 'ForkServer (pid 5001)',
+          path: 'explicit/other/custom-cache',
+          kind: 1,
+          units: 0,
+          amount: 4 * MB,
+        },
+      ],
+    });
+    const sysGroup = report.groups.find((g) => g.id === 'sys:browser');
+    expect(sysGroup?.displayName).toBe('Browser System');
+  });
 });

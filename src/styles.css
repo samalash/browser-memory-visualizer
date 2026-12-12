@@ -17,6 +17,9 @@
   --warning: #fbbf24;
   --error: #f87171;
   --bar-bg: #273345;
+  --treemap-bg: #0c121b;
+  --treemap-empty-bg: #141d2b;
+  --treemap-empty-text: #9aa8bc;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -28,17 +31,40 @@
     --surface-hover: #eef2f7;
     --border: #cbd5e1;
     --text: #16202e;
-    --muted: #52637a;
+    --muted: #475569;
     --accent: #1d6fd8;
     --accent-dim: #1558b0;
-    --purple: #7c3aed;
-    --purple-dim: #6d28d9;
-    --system-color: #475569;
-    --system-dim: #334155;
+    --purple: #6d28d9;
+    --purple-dim: #5b21b6;
+    --system-color: #334155;
+    --system-dim: #1e293b;
     --success: #15803d;
-    --warning: #b45309;
-    --error: #dc2626;
+    --warning: #92400e;
+    --error: #b91c1c;
     --bar-bg: #dde4ee;
+    --treemap-bg: #e2e8f0;
+    --treemap-empty-bg: #f1f5f9;
+    --treemap-empty-text: #475569;
+  }
+
+  .anomaly-card {
+    background: color-mix(in srgb, #f59e0b 14%, var(--surface));
+    border-color: color-mix(in srgb, #b45309 45%, transparent);
+  }
+
+  .diff-badge {
+    background: color-mix(in srgb, #f59e0b 18%, var(--surface));
+    border-color: color-mix(in srgb, #b45309 45%, transparent);
+  }
+
+  .btn--danger {
+    background: color-mix(in srgb, var(--error) 10%, var(--surface));
+    border-color: color-mix(in srgb, var(--error) 40%, transparent);
+  }
+
+  .category-tag {
+    background: color-mix(in srgb, var(--group-color) 14%, var(--surface));
+    border-color: color-mix(in srgb, var(--group-color) 42%, transparent);
   }
 }
 
@@ -501,7 +527,7 @@ code {
   border-radius: 0.5rem;
   overflow: hidden;
   border: 1px solid var(--border);
-  background: #0c121b;
+  background: var(--treemap-bg);
 }
 
 .treemap-canvas {
@@ -868,7 +894,19 @@ code {
 }
 
 .search-input {
-  min-width: 15rem;
+  min-width: 12.5rem;
+}
+
+.btn:focus-visible,
+.filter-pill:focus-visible,
+.subsystem-pill:focus-visible,
+.subsystem-chip:focus-visible,
+.view-tab:focus-visible,
+.group__summary:focus-visible,
+.treemap-crumb:focus-visible,
+.process-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .search-input:focus,

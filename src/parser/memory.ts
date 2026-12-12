@@ -708,8 +708,8 @@ function getSystemGroupMeta(procInfo: ParsedProcessInfo): PrimaryMatch {
       };
     default:
       return {
-        groupId: 'sys:firefox',
-        displayName: 'Firefox System',
+        groupId: 'sys:browser',
+        displayName: 'Browser System',
         category: 'system',
         fullUrl: null,
         domain: null,
@@ -975,7 +975,7 @@ export function analyzeMemoryReport(
       severity: 'warning',
       title: 'Ghost windows detected',
       detail:
-        'Closed tabs or windows stayed stuck in memory after garbage collection. Try "Minimize memory usage" in about:memory or restart Firefox.',
+        'Closed tabs or windows stayed stuck in memory after garbage collection. Try "Minimize memory usage" in about:memory or restart your browser.',
       bytes: ghostGroup.totalBytes,
       groupId: ghostGroup.id,
     });
