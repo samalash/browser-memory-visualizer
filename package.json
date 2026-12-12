@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "lint:ext": "web-ext lint --source-dir dist",
     "start:firefox": "web-ext run --source-dir dist",
     "package:ext": "npm run build && web-ext build --source-dir dist --artifacts-dir web-ext-artifacts --overwrite-dest",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@types/d3-hierarchy": "^3.1.7",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^7.0.2",
     "vite": "^6.4.2",
     "vitest": "^5.1.2",

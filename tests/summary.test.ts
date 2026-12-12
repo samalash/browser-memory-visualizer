@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { diffReports } from '../src/parser/diff';
 import { analyzeMemoryReport } from '../src/parser/memory';
+import { rollupGroupsBySite } from '../src/parser/rollup';
 import {
   formatAnonymizedDiffSummary,
+  formatAnonymizedGroupLabel,
   formatAnonymizedSummary,
   scrubUrls,
 } from '../src/parser/summary';
 import { DEMO_MEMORY_REPORT, DEMO_MEMORY_REPORT_AFTER } from '../src/sample/demo-report';
-import { SYNTHETIC_REPORT } from './fixtures/sample-report';
+import { MB, SYNTHETIC_REPORT } from './fixtures/sample-report';
 
 describe('anonymized summary export', () => {
   it('scrubs full URLs, file paths, and extension UUIDs from text', () => {
@@ -61,5 +63,55 @@ describe('anonymized summary export', () => {
     expect(markdown).not.toContain('before-private.json.gz');
     expect(markdown).not.toContain('after-private.json.gz');
     expect(markdown).not.toContain('https://');
+  });
+
+  it('formats merged site rollups, process buckets, auto-named extensions, shared runtime, and escapes pipes', () => {
+    const report = analyzeMemoryReport({
+      reports: [
+        {
+          process: 'webIsolated=https://video.example (pid 1)',
+          path: 'explicit/window-objects/top(https:\\\\video.example\\a, id=1)/dom/other',
+          kind: 1,
+          units: 0,
+          amount: 10 * MB,
+        },
+        {
+          process: 'webIsolated=https://video.example (pid 1)',
+          path: 'explicit/window-objects/top(https:\\\\video.example\\b, id=2)/dom/other',
+          kind: 1,
+          units: 0,
+          amount: 12 * MB,
+        },
+        {
+          process: 'webIsolated=https://video.example (pid 1)',
+          path: 'explicit/workers/worker/gc-heap',
+          kind: 1,
+          units: 0,
+          amount: 5 * MB,
+        },
+        {
+          process: 'webExtensions (pid 2)',
+          path: 'explicit/js-non-window/zones/zone(0x1)/realm([Expanded Principal [moz-extension:\\\\11111111-2222-3333-4444-555555555555\\]], Content Script "Pipe | Blocker" (ID: pipe@ext, moz-extension:\\\\11111111-2222-3333-4444-555555555555\\))/gc-heap',
+          kind: 1,
+          units: 0,
+          amount: 20 * MB,
+        },
+      ],
+    });
+
+    const processGroup = report.groups.find((g) => g.displayName.endsWith('(process)'))!;
+    expect(formatAnonymizedGroupLabel(processGroup)).toBe('video.example (process)');
+
+    const extGroup = report.groups.find((g) => g.extensionAutoName === 'Pipe | Blocker')!;
+    expect(formatAnonymizedGroupLabel(extGroup)).toBe('Pipe | Blocker (pipe@ext)');
+
+    const rolled = rollupGroupsBySite(report.groups);
+    const rolledVideo = rolled.find((g) => g.id === 'site-rollup:video.example')!;
+    expect(formatAnonymizedGroupLabel(rolledVideo)).toBe('video.example (3 tabs)');
+
+    const md = formatAnonymizedSummary(report, { topGroups: 2, topProcesses: 1 });
+    expect(md).toContain('Pipe \\| Blocker (pipe@ext)');
+    expect(md).toContain('### Top 2 Groups');
+    expect(md).toContain('### Top 1 Processes');
   });
 });

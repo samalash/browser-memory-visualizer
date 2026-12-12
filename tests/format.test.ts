@@ -10,6 +10,9 @@ import {
 describe('format helpers', () => {
   it('formats byte sizes cleanly', () => {
     expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(0.5)).toBe('1 B');
+    expect(formatBytes(NaN)).toBe('0 B');
+    expect(formatBytes(Infinity)).toBe('0 B');
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(1024)).toBe('1.00 KB');
     expect(formatBytes(1.5 * 1024 * 1024)).toBe('1.50 MB');
@@ -19,6 +22,7 @@ describe('format helpers', () => {
 
   it('formats signed byte deltas', () => {
     expect(formatSignedBytes(0)).toBe('0 B');
+    expect(formatSignedBytes(NaN)).toBe('0 B');
     expect(formatSignedBytes(1024 * 1024)).toBe('+1.00 MB');
     expect(formatSignedBytes(-512 * 1024)).toBe('-512.00 KB');
   });
@@ -26,6 +30,8 @@ describe('format helpers', () => {
   it('formats percentages safely', () => {
     expect(formatPercent(0, 100)).toBe('0.0%');
     expect(formatPercent(10, 0)).toBe('0%');
+    expect(formatPercent(10, -5)).toBe('0%');
+    expect(formatPercent(NaN, 100)).toBe('0%');
     expect(formatPercent(1, 5000)).toBe('<0.1%');
     expect(formatPercent(25, 100)).toBe('25.0%');
   });
@@ -62,5 +68,15 @@ describe('format helpers', () => {
     ).toBe('js-non-window › Content Script "Sample Guard" › scripts › gc-heap');
 
     expect(formatReadablePath('explicit/heap-unclassified')).toBe('heap-unclassified');
+    expect(formatReadablePath('   ')).toBe('');
+    expect(formatReadablePath('explicit')).toBe('explicit');
+    expect(
+      formatReadablePath(
+        'explicit/window-objects/top(none)/detached/window(https:\\\\a.example)/js-zone(0x1)/js-compartment(x)/classes/class(Function)/gc-heap'
+      )
+    ).toBe('detached › js-zone › js-compartment › Function › gc-heap');
+    expect(
+      formatReadablePath('explicit/window-objects/top(https:\\\\a.example, id=1)/active/window(https:\\\\a.example)')
+    ).toBe('explicit/window-objects/top(https://a.example, id=1)/active/window(https://a.example)');
   });
 });
