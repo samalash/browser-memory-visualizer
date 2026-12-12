@@ -377,6 +377,65 @@ const EXTENSION_TOP_RE = /top\(moz-extension:\/\/([a-f0-9-]{36})/i;
 const EXTENSION_ANY_RE = /moz-extension:\/\/([a-f0-9-]{36})/i;
 const GHOST_WINDOW_RE = /window-objects\/top\(none\)\/ghost\b/i;
 const DETACHED_WINDOW_RE = /window-objects\/top\(none\)\/detached\b/i;
+const REALM_CONTENT_SCRIPT_RE =
+  /^realm\(\[Expanded Principal \[(.+?)\]\],\s*Content Script "(.+)"\s*\(ID:\s*([^,)]+),\s*moz-extension:(?:\/\/|\\\\)([a-f0-9-]{36})(?:\/|\\)?\)\)(?:\/|$)/i;
+const MAX_EXTENSION_NAME_LENGTH = 80;
+
+export interface VerifiedExtensionMeta {
+  uuid: string;
+  name: string;
+  addonId: string;
+}
+
+function sanitizeLabelText(value: string): string {
+  // Strip ASCII control characters (C0 + DEL) and normalize whitespace.
+  return value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Strictly extracts verified extension metadata from Firefox's C++-generated
+ * Expanded Principal realm path:
+ *   explicit/js-non-window/zones/zone(...)/realm([Expanded Principal [..., moz-extension://<uuid>/]], Content Script "<name>" (ID: <addonId>, moz-extension://<uuid>/))/...
+ * Rejects matches outside that exact path prefix or where the principal list UUID mismatches.
+ */
+export function extractVerifiedExtensionMetadata(rawPath: string): VerifiedExtensionMeta | null {
+  if (typeof rawPath !== 'string') return null;
+
+  const segments = rawPath.split('/');
+  if (segments.length < 5) return null;
+  if (
+    segments[0] !== 'explicit' ||
+    segments[1] !== 'js-non-window' ||
+    segments[2] !== 'zones' ||
+    !/^zone\([^/]+\)$/i.test(segments[3])
+  ) {
+    return null;
+  }
+
+  const realmRest = segments.slice(4).join('/');
+  const match = realmRest.match(REALM_CONTENT_SCRIPT_RE);
+  if (!match) return null;
+
+  const [, rawPrincipalList, rawName, rawAddonId, rawUuid] = match;
+  const principalList = normalizePathForMatching(rawPrincipalList);
+  const uuid = rawUuid.toLowerCase();
+
+  // Require the same extension UUID inside the Expanded Principal list itself.
+  const principalUuidRe = new RegExp(`(?:^|,\\s*)moz-extension:\\/\\/${uuid}\\/?(?:$|,)`, 'i');
+  if (!principalUuidRe.test(principalList)) {
+    return null;
+  }
+
+  let name = sanitizeLabelText(rawName);
+  const addonId = sanitizeLabelText(rawAddonId);
+  if (!name || !addonId) return null;
+
+  if (name.length > MAX_EXTENSION_NAME_LENGTH) {
+    name = `${name.slice(0, MAX_EXTENSION_NAME_LENGTH - 1).trimEnd()}…`;
+  }
+
+  return { uuid, name, addonId };
+}
 
 interface ProcessBucket {
   info: ParsedProcessInfo;
@@ -481,6 +540,8 @@ interface GroupAccumulator {
   fullUrl: string | null;
   domain: string | null;
   extensionUuid: string | null;
+  extensionAddonId: string | null;
+  extensionAutoName: string | null;
   processNames: Set<string>;
   totalBytes: number;
   subsystemTotals: Record<SubsystemId, number>;
@@ -494,26 +555,38 @@ interface PrimaryMatch {
   fullUrl: string | null;
   domain: string | null;
   extensionUuid: string | null;
+  extensionAddonId?: string | null;
+  extensionAutoName?: string | null;
+}
+
+function makeExtensionMatch(
+  uuid: string,
+  extensionMetaByUuid: Map<string, VerifiedExtensionMeta>
+): PrimaryMatch {
+  const meta = extensionMetaByUuid.get(uuid);
+  return {
+    groupId: `ext:${uuid}`,
+    displayName: meta ? meta.name : `Extension: ${uuid}`,
+    category: 'extension',
+    fullUrl: null,
+    domain: null,
+    extensionUuid: uuid,
+    extensionAddonId: meta?.addonId ?? null,
+    extensionAutoName: meta?.name ?? null,
+  };
 }
 
 function classifyPrimaryEntry(
   path: string,
   processKey: string,
-  procInfo: ParsedProcessInfo
+  procInfo: ParsedProcessInfo,
+  extensionMetaByUuid: Map<string, VerifiedExtensionMeta>
 ): PrimaryMatch | null {
   const normalized = normalizePathForMatching(path);
 
   const extTop = normalized.match(EXTENSION_TOP_RE);
   if (extTop) {
-    const uuid = extTop[1].toLowerCase();
-    return {
-      groupId: `ext:${uuid}`,
-      displayName: `Extension: ${uuid}`,
-      category: 'extension',
-      fullUrl: null,
-      domain: null,
-      extensionUuid: uuid,
-    };
+    return makeExtensionMatch(extTop[1].toLowerCase(), extensionMetaByUuid);
   }
 
   if (GHOST_WINDOW_RE.test(normalized)) {
@@ -554,15 +627,7 @@ function classifyPrimaryEntry(
 
   const extAny = normalized.match(EXTENSION_ANY_RE);
   if (extAny) {
-    const uuid = extAny[1].toLowerCase();
-    return {
-      groupId: `ext:${uuid}`,
-      displayName: `Extension: ${uuid}`,
-      category: 'extension',
-      fullUrl: null,
-      domain: null,
-      extensionUuid: uuid,
-    };
+    return makeExtensionMatch(extAny[1].toLowerCase(), extensionMetaByUuid);
   }
 
   return null;
@@ -660,6 +725,17 @@ export function analyzeMemoryReport(
 ): AnalyzedReport {
   const processBuckets = collectByProcess(data);
 
+  // Pre-scan all processes for verified Expanded Principal Content Script extension metadata
+  const extensionMetaByUuid = new Map<string, VerifiedExtensionMeta>();
+  for (const bucket of processBuckets.values()) {
+    for (const entry of bucket.explicitMap.values()) {
+      const meta = extractVerifiedExtensionMetadata(entry.path);
+      if (meta && !extensionMetaByUuid.has(meta.uuid)) {
+        extensionMetaByUuid.set(meta.uuid, meta);
+      }
+    }
+  }
+
   const groupsMap = new Map<string, GroupAccumulator>();
   const processSummaries: ProcessSummary[] = [];
   const anomalies: MemoryAnomaly[] = [];
@@ -692,6 +768,8 @@ export function analyzeMemoryReport(
         fullUrl: meta.fullUrl,
         domain: meta.domain,
         extensionUuid: meta.extensionUuid,
+        extensionAddonId: meta.extensionAddonId ?? null,
+        extensionAutoName: meta.extensionAutoName ?? null,
         processNames: new Set(),
         totalBytes: 0,
         subsystemTotals: createEmptySubsystemTotals(),
@@ -784,7 +862,12 @@ export function analyzeMemoryReport(
     const extMatchesInProcess = new Map<string, PrimaryMatch>();
 
     for (const entry of bucket.explicitMap.values()) {
-      const match = classifyPrimaryEntry(entry.path, processKey, bucket.info);
+      const match = classifyPrimaryEntry(
+        entry.path,
+        processKey,
+        bucket.info,
+        extensionMetaByUuid
+      );
       if (match) {
         if (match.category === 'tab') {
           tabMatchesInProcess.set(match.groupId, match);
@@ -876,6 +959,8 @@ export function analyzeMemoryReport(
         fullUrl: group.fullUrl,
         domain: group.domain,
         extensionUuid: group.extensionUuid,
+        extensionAddonId: group.extensionAddonId,
+        extensionAutoName: group.extensionAutoName,
         processNames: [...group.processNames],
         totalBytes: group.totalBytes,
         subsystemTotals: group.subsystemTotals,
