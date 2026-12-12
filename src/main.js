@@ -1,4 +1,6 @@
 import { inflate } from 'pako';
+import { buildGroupedReport, MAX_CHILDREN_PER_GROUP } from './memory.js';
+import { formatBytes } from './format.js';
 
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
@@ -17,114 +19,105 @@ function hideStatus() {
   statusEl.hidden = true;
 }
 
-function formatBytes(bytes) {
-  if (bytes === 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(
-    Math.floor(Math.log(bytes) / Math.log(1024)),
-    units.length - 1
-  );
-  const value = bytes / 1024 ** i;
-  return `${value.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+function createBar(widthPercent) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bar-wrap';
+  const bar = document.createElement("div");
+  bar.className = 'bar';
+  bar.style.width = `${widthPercent}%`;
+  wrap.append(bar);
+  return wrap;
 }
 
-function pathToString(path) {
-  if (typeof path === 'string') return path;
-  if (Array.isArray(path)) return path.join('/');
-  return String(path ?? '');
+function renderGroupChildren(group, maxGroupBytes) {
+  const list = document.createElement('ol');
+  list.className = 'group__paths';
+
+  const visible = group.children.slice(0, MAX_CHILDREN_PER_GROUP);
+  const hiddenCount = group.totalChildCount - visible.length;
+
+  for (const child of visible) {
+    const li = document.createElement('li');
+    li.className = 'group-path';
+
+    const pathEl = document.createElement('span');
+    pathEl.className = 'group-path__raw';
+    pathEl.textContent = child.path;
+
+    const sizeEl = document.createElement('span');
+    sizeEl.className = 'group-path__size';
+    sizeEl.textContent = formatBytes(child.bytes);
+
+    const bar = createBar(
+      maxGroupBytes > 0 ? (child.bytes / maxGroupBytes) * 100 : 0
+    );
+    bar.classList.add('bar-wrap--compact');
+
+    li.append(pathEl, sizeEl, bar);
+    list.append(li);
+  }
+
+  const fragment = document.createDocumentFragment();
+  fragment.append(list);
+
+  if (hiddenCount > 0) {
+    const note = document.createElement('p');
+    note.className = 'group__more';
+    note.textContent = `+ ${hiddenCount} more path${hiddenCount === 1 ? '' : 's'} not shown`;
+    fragment.append(note);
+  }
+
+  return fragment;
 }
 
-function readSize(node) {
-  const candidates = ['amount', 'size', 'bytes', 'value'];
-  for (const key of candidates) {
-    const n = node[key];
-    if (typeof n === 'number' && Number.isFinite(n)) return n;
-  }
-  return null;
-}
-
-/**
- * Walk the full JSON tree and collect entries whose path contains "explicit".
- */
-function collectExplicitNodes(value, found = []) {
-  if (value === null || value === undefined) return found;
-
-  if (Array.isArray(value)) {
-    for (const item of value) collectExplicitNodes(item, found);
-    return found;
-  }
-
-  if (typeof value !== 'object') return found;
-
-  const pathStr = pathToString(value.path);
-  const size = readSize(value);
-
-  if (pathStr.includes('explicit') && size !== null && size >= 0) {
-    found.push({ path: pathStr, bytes: size });
-  }
-
-  for (const key of Object.keys(value)) {
-    collectExplicitNodes(value[key], found);
-  }
-
-  return found;
-}
-
-function topExplicitPaths(data, limit = 10) {
-  const entries = collectExplicitNodes(data);
-  const deduped = new Map();
-
-  for (const entry of entries) {
-    const existing = deduped.get(entry.path);
-    if (existing === undefined || entry.bytes > existing) {
-      deduped.set(entry.path, entry.bytes);
-    }
-  }
-
-  return [...deduped.entries()]
-    .map(([path, bytes]) => ({ path, bytes }))
-    .sort((a, b) => b.bytes - a.bytes)
-    .slice(0, limit);
-}
-
-function renderResults(entries, fileName) {
+function renderResults(groups, fileName) {
   resultsEl.hidden = false;
   resultsList.replaceChildren();
 
-  if (entries.length === 0) {
-    resultsMeta.textContent = `Parsed ${fileName}, but no paths containing "explicit" were found.`;
+  if (groups.length === 0) {
+    resultsMeta.textContent = `Parsed ${fileName}, but no entries in the explicit/ tree were found.`;
     return;
   }
 
-  const maxBytes = entries[0].bytes;
-  resultsMeta.textContent = `Showing ${entries.length} largest explicit paths from ${fileName}.`;
+  const maxGroupBytes = groups[0].totalBytes;
+  const totalExplicit = groups.reduce((sum, g) => sum + g.totalBytes, 0);
+  const totalPaths = groups.reduce((sum, g) => sum + g.totalChildCount, 0);
 
-  entries.forEach((entry, index) => {
-    const li = document.createElement('li');
-    li.className = 'result-item';
+  resultsMeta.textContent = `${groups.length} groups · ${formatBytes(totalExplicit)} explicit · ${totalPaths.toLocaleString()} paths from ${fileName}`;
 
-    const pathEl = document.createElement('p');
-    pathEl.className = 'result-item__path';
-    pathEl.textContent = entry.path;
+  for (const group of groups) {
+    const details = document.createElement('details');
+    details.className = `group group--${group.category}`;
 
-    const rankEl = document.createElement('span');
-    rankEl.className = 'result-item__rank';
-    rankEl.textContent = `#${index + 1}`;
+    const summary = document.createElement('summary');
+    summary.className = 'group__summary';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'group__name';
+    nameEl.textContent = group.displayName;
 
     const sizeEl = document.createElement('span');
-    sizeEl.className = 'result-item__size';
-    sizeEl.textContent = formatBytes(entry.bytes);
+    sizeEl.className = 'group__size';
+    sizeEl.textContent = formatBytes(group.totalBytes);
 
-    const barWrap = document.createElement("div");
-    barWrap.className = 'result-item__bar-wrap';
-    const bar = document.createElement('div');
-    bar.className = 'result-item__bar';
-    bar.style.width = `${maxBytes > 0 ? (entry.bytes / maxBytes) * 100 : 0}%`;
-    barWrap.append(bar);
+    const bar = createBar(
+      maxGroupBytes > 0 ? (group.totalBytes / maxGroupBytes) * 100 : 0
+    );
+    bar.classList.add('group__bar');
 
-    li.append(pathEl, rankEl, sizeEl, barWrap);
-    resultsList.append(li);
-  });
+    summary.append(nameEl, sizeEl, bar);
+    details.append(summary);
+
+    if (group.fullUrl) {
+      const urlEl = document.createElement('p');
+      urlEl.className = 'group__full-url';
+      urlEl.textContent = `Full URL: ${group.fullUrl}`;
+      details.append(urlEl);
+    }
+
+    details.append(renderGroupChildren(group, group.totalBytes));
+    resultsList.append(details);
+  }
 }
 
 async function processFile(file) {
@@ -141,16 +134,20 @@ async function processFile(file) {
 
   try {
     const buffer = await file.arrayBuffer();
-    showStatus('Decompressing…', 'info');
+    const bytes = new Uint8Array(buffer);
+    const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-    const decompressed = inflate(new Uint8Array(buffer), { to: 'string' });
-    showStatus('Parsing JSON…', 'info');
+    showStatus(isGzip ? 'Decompressing…' : 'Decoding JSON…', 'info');
+    const jsonText = isGzip
+      ? inflate(bytes, { to: 'string' })
+      : new TextDecoder('utf-8').decode(bytes);
 
-    const data = JSON.parse(decompressed);
-    const top = topExplicitPaths(data);
+    showStatus('Analyzing explicit memory…', 'info');
+    const data = JSON.parse(jsonText);
+    const groups = buildGroupedReport(data);
 
     hideStatus();
-    renderResults(top, file.name);
+    renderResults(groups, file.name);
   } catch (err) {
     console.error(err);
     showStatus(
