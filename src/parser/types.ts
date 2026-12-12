@@ -13,7 +13,7 @@ export interface RawMemoryReport {
   reports: RawReportEntry[];
 }
 
-export type GroupCategory = 'tab' | 'extension' | 'leak' | 'system';
+export type GroupCategory = 'tab' | 'extension' | 'system';
 
 export type SubsystemId =
   | 'js'
@@ -82,7 +82,7 @@ export interface ProcessSummary {
 
 export type AnomalySeverity = 'warning' | 'info';
 
-export type AnomalyKind = 'ghost-windows' | 'detached-windows' | 'high-unclassified';
+export type AnomalyKind = 'ghost-windows' | 'high-unclassified';
 
 export interface MemoryAnomaly {
   kind: AnomalyKind;

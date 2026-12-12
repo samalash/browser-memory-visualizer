@@ -25,7 +25,6 @@ export const MAX_CHILDREN_PER_GROUP = 15;
 
 const HIGH_UNCLASSIFIED_RATIO = 0.25;
 const HIGH_UNCLASSIFIED_MIN_BYTES = 20 * 1024 * 1024;
-const DETACHED_MIN_BYTES = 5 * 1024 * 1024;
 
 export const ALL_SUBSYSTEMS: readonly SubsystemId[] = [
   'js',
@@ -591,9 +590,9 @@ function classifyPrimaryEntry(
 
   if (GHOST_WINDOW_RE.test(normalized)) {
     return {
-      groupId: 'leak:ghost',
-      displayName: 'Ghost Windows (Potential Leak)',
-      category: 'leak',
+      groupId: 'sys:ghost-windows',
+      displayName: 'Ghost windows (stuck in memory)',
+      category: 'system',
       fullUrl: null,
       domain: null,
       extensionUuid: null,
@@ -602,9 +601,9 @@ function classifyPrimaryEntry(
 
   if (DETACHED_WINDOW_RE.test(normalized)) {
     return {
-      groupId: 'leak:detached',
-      displayName: 'Detached Windows',
-      category: 'leak',
+      groupId: 'sys:closed-windows',
+      displayName: 'Closed windows (pending cleanup)',
+      category: 'system',
       fullUrl: null,
       domain: null,
       extensionUuid: null,
@@ -743,7 +742,6 @@ export function analyzeMemoryReport(
   const categoryTotals: Record<GroupCategory, number> = {
     tab: 0,
     extension: 0,
-    leak: 0,
     system: 0,
   };
   const subsystemTotals = createEmptySubsystemTotals();
@@ -970,32 +968,16 @@ export function analyzeMemoryReport(
     })
     .sort((a, b) => b.totalBytes - a.totalBytes);
 
-  const ghostGroup = groups.find((g) => g.id === 'leak:ghost');
+  const ghostGroup = groups.find((g) => g.id === 'sys:ghost-windows');
   if (ghostGroup && ghostGroup.totalBytes > 0) {
     anomalies.unshift({
       kind: 'ghost-windows',
       severity: 'warning',
       title: 'Ghost windows detected',
       detail:
-        'Closed tabs or windows are still pinned in memory by lingering references. Try "Minimize memory usage" in about:memory or restart Firefox.',
+        'Closed tabs or windows stayed stuck in memory after garbage collection. Try "Minimize memory usage" in about:memory or restart Firefox.',
       bytes: ghostGroup.totalBytes,
       groupId: ghostGroup.id,
-    });
-  }
-
-  const detachedGroup = groups.find((g) => g.id === 'leak:detached');
-  if (
-    detachedGroup &&
-    (detachedGroup.totalBytes >= DETACHED_MIN_BYTES || detachedGroup.totalChildCount >= 3)
-  ) {
-    anomalies.push({
-      kind: 'detached-windows',
-      severity: 'warning',
-      title: 'Large detached windows retained',
-      detail:
-        'Detached DOM windows are still consuming memory after navigation or close.',
-      bytes: detachedGroup.totalBytes,
-      groupId: detachedGroup.id,
     });
   }
 

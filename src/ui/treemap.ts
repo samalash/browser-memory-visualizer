@@ -34,7 +34,6 @@ export interface TreemapOptions {
 const CATEGORY_PALETTE: Record<GroupCategory, [string, string]> = {
   tab: ['#1d4ed8', '#3b82f6'],
   extension: ['#6d28d9', '#a78bfa'],
-  leak: ['#b91c1c', '#f87171'],
   system: ['#334155', '#64748b'],
 };
 
