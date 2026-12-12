@@ -6,6 +6,7 @@ import {
   SUBSYSTEM_LABELS,
   analyzeMemoryReport,
 } from './parser/memory';
+import { rollupGroupsBySite } from './parser/rollup';
 import type {
   AnalyzedReport,
   GroupCategory,
@@ -51,6 +52,9 @@ const treemapTooltipEl = document.getElementById('treemap-tooltip') as HTMLEleme
 const viewSwitcherEl = document.getElementById('view-switcher') as HTMLElement;
 const viewGroupsBtn = document.getElementById('view-groups-btn') as HTMLButtonElement;
 const viewProcessesBtn = document.getElementById('view-processes-btn') as HTMLButtonElement;
+const groupingSwitcherEl = document.getElementById('grouping-switcher') as HTMLElement;
+const groupTabsBtn = document.getElementById('group-tabs-btn') as HTMLButtonElement;
+const groupSiteBtn = document.getElementById('group-site-btn') as HTMLButtonElement;
 const categoryFiltersEl = document.getElementById('category-filters') as HTMLElement;
 const searchInput = document.getElementById('search-input') as HTMLInputElement;
 const sortSelect = document.getElementById('sort-select') as HTMLSelectElement;
@@ -63,6 +67,7 @@ const processesViewEl = document.getElementById('processes-view') as HTMLElement
 let activeReport: AnalyzedReport | null = null;
 let diffReport: DiffReport | null = null;
 let viewMode: ViewMode = 'groups';
+let groupBySite = false;
 let activeCategory: FilterCategory = 'all';
 let activeSubsystem: SubsystemId | null = null;
 let activeProcessFilter: string | null = null;
@@ -323,6 +328,13 @@ function renderViewTabs(): void {
   viewGroupsBtn.setAttribute('aria-selected', String(isGroups));
   viewProcessesBtn.classList.toggle('view-tab--active', !isGroups);
   viewProcessesBtn.setAttribute('aria-selected', String(!isGroups));
+
+  groupingSwitcherEl.hidden = isDiff || !isGroups;
+  groupTabsBtn.classList.toggle('view-tab--active', !groupBySite);
+  groupTabsBtn.setAttribute('aria-selected', String(!groupBySite));
+  groupSiteBtn.classList.toggle('view-tab--active', groupBySite);
+  groupSiteBtn.setAttribute('aria-selected', String(groupBySite));
+
   categoryFiltersEl.hidden = !isGroups;
   sortSelect.hidden = !isGroups;
   rawPathsBtn.hidden = !isGroups;
@@ -537,6 +549,13 @@ function createGroupCard(
     titleWrap.append(statusBadge);
   }
 
+  if (group.mergedGroupCount && group.mergedGroupCount > 1) {
+    const mergedBadge = document.createElement('span');
+    mergedBadge.className = 'group__badge';
+    mergedBadge.textContent = `${group.mergedGroupCount} tabs/buckets`;
+    titleWrap.append(mergedBadge);
+  }
+
   if (group.processNames.length > 0 && group.category !== 'system') {
     const procBadge = document.createElement('span');
     procBadge.className = 'group__badge';
@@ -588,6 +607,11 @@ function createGroupCard(
     urlEl.className = 'group__full-url';
     urlEl.textContent = `Full URL: ${group.fullUrl}`;
     detailsBar.append(urlEl);
+  } else if (group.mergedGroupCount && group.mergedGroupCount > 1) {
+    const note = document.createElement('p');
+    note.className = 'group__full-url';
+    note.textContent = `Combined from ${group.mergedGroupCount} tabs/process buckets for ${group.domain ?? group.displayName}`;
+    detailsBar.append(note);
   } else if (group.extensionUuid) {
     const uuidNote = document.createElement('p');
     uuidNote.className = 'group__full-url';
@@ -901,7 +925,11 @@ function renderMainViews(): void {
     return;
   }
 
-  const filtered = activeReport.groups.filter((g) => {
+  const sourceGroups = groupBySite
+    ? rollupGroupsBySite(activeReport.groups)
+    : activeReport.groups;
+
+  const filtered = sourceGroups.filter((g) => {
     if (activeCategory !== 'all' && g.category !== activeCategory) return false;
     if (activeSubsystem && g.subsystemTotals[activeSubsystem] <= 0) return false;
     if (activeProcessFilter && !g.processNames.includes(activeProcessFilter)) return false;
@@ -927,7 +955,7 @@ function renderMainViews(): void {
   treemap.setData(treemapItems);
 
   const visibleBytes = filtered.reduce((sum, g) => sum + g.totalBytes, 0);
-  resultsMetaEl.textContent = `Showing ${filtered.length} of ${activeReport.groups.length} groups · ${formatBytes(
+  resultsMetaEl.textContent = `Showing ${filtered.length} of ${sourceGroups.length} groups · ${formatBytes(
     visibleBytes
   )} (${formatPercent(visibleBytes, activeReport.totalExplicitBytes)})`;
 
@@ -950,6 +978,7 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
     activeReport = report;
     diffReport = null;
     viewMode = 'groups';
+    groupBySite = false;
     activeCategory = 'all';
     activeSubsystem = null;
     activeProcessFilter = null;
@@ -1105,6 +1134,20 @@ viewGroupsBtn.addEventListener('click', () => {
 
 viewProcessesBtn.addEventListener('click', () => {
   viewMode = 'processes';
+  renderViewTabs();
+  renderMainViews();
+});
+
+groupTabsBtn.addEventListener('click', () => {
+  if (!groupBySite) return;
+  groupBySite = false;
+  renderViewTabs();
+  renderMainViews();
+});
+
+groupSiteBtn.addEventListener('click', () => {
+  if (groupBySite) return;
+  groupBySite = true;
   renderViewTabs();
   renderMainViews();
 });
