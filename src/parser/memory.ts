@@ -226,6 +226,7 @@ export function classifySubsystem(path: string): SubsystemId {
   }
   if (
     normalized.startsWith('explicit/js-non-window/') ||
+    normalized.includes('/js-realm(') ||
     normalized.includes('/js-zone(') ||
     normalized.includes('/js-compartment(') ||
     normalized.includes('/js-main-runtime') ||
