@@ -22,6 +22,17 @@ import {
   saveExtensionAlias,
   type AliasMap,
 } from './ui/aliases';
+import {
+  closeLiveTab,
+  focusLiveTab,
+  hasTabsPermission,
+  isExtensionTabControlAvailable,
+  matchGroupsToLiveTabs,
+  queryLiveTabs,
+  requestTabsPermission,
+  suspendLiveTab,
+  type LiveTabMatch,
+} from './ui/live-tabs';
 import { MemoryTreemap, SUBSYSTEM_COLORS, type TreemapItem } from './ui/treemap';
 import type { ParseWorkerRequest, ParseWorkerResponse } from './worker/parser.worker';
 
@@ -41,6 +52,7 @@ const toolbarFilenameEl = document.getElementById('toolbar-filename') as HTMLEle
 const diffBadgeEl = document.getElementById('diff-badge') as HTMLElement;
 const summaryPillsEl = document.getElementById('summary-pills') as HTMLElement;
 const copySummaryBtn = document.getElementById('copy-summary-btn') as HTMLButtonElement;
+const connectTabsBtn = document.getElementById('connect-tabs-btn') as HTMLButtonElement;
 const loadAnotherBtn = document.getElementById('load-another-btn') as HTMLButtonElement;
 const compareBtn = document.getElementById('compare-btn') as HTMLButtonElement;
 const exitDiffBtn = document.getElementById('exit-diff-btn') as HTMLButtonElement;
@@ -107,6 +119,8 @@ const groupDataById = new Map<string, MemoryGroup>();
 let activeWorker: Worker | null = null;
 let requestSeq = 0;
 let copyFeedbackTimer: number | null = null;
+let tabsConnected = false;
+let liveTabMatches: Map<string, LiveTabMatch> | null = null;
 
 function focusGroupCard(groupId: string): void {
   if (viewMode !== 'groups') {
@@ -650,6 +664,24 @@ function createGroupCard(
     titleWrap.append(procBadge);
   }
 
+  const liveMatch = !diffItem && liveTabMatches ? liveTabMatches.get(group.id) : undefined;
+  if (liveMatch) {
+    const tabBadge = document.createElement('span');
+    if (liveMatch.status === 'closed') {
+      tabBadge.className = 'group__badge group__badge--closed-since';
+      tabBadge.textContent = 'Closed since report';
+      titleWrap.append(tabBadge);
+    } else if (liveMatch.tab.discarded) {
+      tabBadge.className = 'group__badge';
+      tabBadge.textContent = 'Suspended';
+      titleWrap.append(tabBadge);
+    } else if (liveMatch.tab.active) {
+      tabBadge.className = 'group__badge';
+      tabBadge.textContent = 'Active tab';
+      titleWrap.append(tabBadge);
+    }
+  }
+
   const sizeEl = document.createElement('span');
   if (diffItem) {
     const toneClass =
@@ -784,6 +816,53 @@ function createGroupCard(
       treemapContainerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     actions.append(zoomBtn);
+  }
+
+  if (liveMatch?.status === 'open') {
+    const tab = liveMatch.tab;
+
+    const focusBtn = document.createElement('button');
+    focusBtn.type = 'button';
+    focusBtn.className = 'btn btn--ghost btn--xs';
+    focusBtn.textContent = 'Focus';
+    focusBtn.addEventListener('click', () => {
+      void focusLiveTab(tab.id, tab.windowId).catch((err) => {
+        showStatus(`Could not focus tab: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      });
+    });
+
+    const suspendBtn = document.createElement('button');
+    suspendBtn.type = 'button';
+    suspendBtn.className = 'btn btn--ghost btn--xs';
+    suspendBtn.textContent = tab.discarded ? 'Suspended' : 'Suspend';
+    suspendBtn.disabled = Boolean(tab.discarded || tab.active);
+    if (tab.active && !tab.discarded) {
+      suspendBtn.title = 'Active tab cannot be suspended';
+    }
+    suspendBtn.addEventListener('click', () => {
+      void suspendLiveTab(tab.id)
+        .then(() => refreshLiveTabs())
+        .catch((err) => {
+          showStatus(
+            `Could not suspend tab: ${err instanceof Error ? err.message : String(err)}`,
+            'error'
+          );
+        });
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn--danger btn--xs';
+    closeBtn.textContent = 'Close';
+    closeBtn.addEventListener('click', () => {
+      void closeLiveTab(tab.id)
+        .then(() => refreshLiveTabs())
+        .catch((err) => {
+          showStatus(`Could not close tab: ${err instanceof Error ? err.message : String(err)}`, 'error');
+        });
+    });
+
+    actions.append(focusBtn, suspendBtn, closeBtn);
   }
 
   detailsBar.append(actions);
@@ -1058,6 +1137,29 @@ function renderMainViews(): void {
   }
 }
 
+function updateConnectTabsButton(): void {
+  const available = isExtensionTabControlAvailable();
+  connectTabsBtn.hidden = !available || Boolean(diffReport);
+  if (!available) return;
+  connectTabsBtn.textContent = tabsConnected ? 'Refresh open tabs' : 'Connect open tabs';
+  connectTabsBtn.classList.toggle('btn--toggle-active', tabsConnected);
+  connectTabsBtn.setAttribute('aria-pressed', String(tabsConnected));
+}
+
+async function refreshLiveTabs(): Promise<void> {
+  if (!activeReport || !tabsConnected) return;
+  try {
+    const liveTabs = await queryLiveTabs();
+    liveTabMatches = matchGroupsToLiveTabs(activeReport.groups, liveTabs);
+    renderMainViews();
+  } catch (err) {
+    showStatus(
+      `Could not read open tabs: ${err instanceof Error ? err.message : String(err)}`,
+      'error'
+    );
+  }
+}
+
 function showDashboard(report: AnalyzedReport, asCompare = false): void {
   dropZone.hidden = true;
   dashboardEl.hidden = false;
@@ -1080,14 +1182,30 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
     expandedAllPaths.clear();
     openGroupIds.clear();
     groupSubsystemFilter.clear();
+    liveTabMatches = null;
   }
 
   renderToolbar();
+  updateConnectTabsButton();
   renderAnomalies();
   renderSubsystemOverview();
   renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
+
+  if (!diffReport && isExtensionTabControlAvailable()) {
+    if (tabsConnected) {
+      void refreshLiveTabs();
+    } else {
+      void hasTabsPermission().then((granted) => {
+        if (granted && !tabsConnected) {
+          tabsConnected = true;
+          updateConnectTabsButton();
+          void refreshLiveTabs();
+        }
+      });
+    }
+  }
 }
 
 function runWorkerParse(fileName: string, buffer: ArrayBuffer): Promise<AnalyzedReport> {
@@ -1291,9 +1409,23 @@ copySummaryBtn.addEventListener('click', async () => {
     );
   }
 });
+
+connectTabsBtn.addEventListener('click', async () => {
+  if (!tabsConnected) {
+    const granted = await requestTabsPermission();
+    if (!granted) {
+      showStatus('Tabs permission was not granted. Open tab actions remain disabled.', 'info');
+      return;
+    }
+    tabsConnected = true;
+    updateConnectTabsButton();
+  }
+  await refreshLiveTabs();
+});
 exitDiffBtn.addEventListener('click', () => {
   diffReport = null;
   renderToolbar();
+  updateConnectTabsButton();
   renderAnomalies();
   renderSubsystemOverview();
   renderViewTabs();
