@@ -208,7 +208,7 @@ code {
 
 .group__summary {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   grid-template-rows: auto auto;
   gap: 0.35rem 1rem;
   align-items: center;
@@ -246,7 +246,7 @@ code {
 }
 
 .group__bar {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
 }
 
 .bar-wrap {

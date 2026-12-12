@@ -9,10 +9,6 @@ export function formatBytes(bytes) {
   return `${value.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
 }
 
-export function formatMb(bytes) {
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 /** User-facing tab label: drop www. only; keep other subdomains. */
 export function formatTabDisplayLabel(domain) {
   const lower = domain.toLowerCase();

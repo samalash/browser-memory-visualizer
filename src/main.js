@@ -1,6 +1,6 @@
 import { inflate } from 'pako';
 import { buildGroupedReport, MAX_CHILDREN_PER_GROUP } from './memory.js';
-import { formatBytes, formatMb } from './format.js';
+import { formatBytes } from './format.js';
 
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
@@ -57,14 +57,17 @@ function renderGroupChildren(group, maxGroupBytes) {
     list.append(li);
   }
 
+  const fragment = document.createDocumentFragment();
+  fragment.append(list);
+
   if (hiddenCount > 0) {
     const note = document.createElement('p');
     note.className = 'group__more';
     note.textContent = `+ ${hiddenCount} more path${hiddenCount === 1 ? '' : 's'} not shown`;
-    list.after(note);
+    fragment.append(note);
   }
 
-  return list;
+  return fragment;
 }
 
 function renderResults(groups, fileName) {
@@ -131,12 +134,16 @@ async function processFile(file) {
 
   try {
     const buffer = await file.arrayBuffer();
-    showStatus('Decompressing…', 'info');
+    const bytes = new Uint8Array(buffer);
+    const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-    const decompressed = inflate(new Uint8Array(buffer), { to: 'string' });
+    showStatus(isGzip ? 'Decompressing…' : 'Decoding JSON…', 'info');
+    const jsonText = isGzip
+      ? inflate(bytes, { to: 'string' })
+      : new TextDecoder('utf-8').decode(bytes);
+
     showStatus('Analyzing explicit memory…', 'info');
-
-    const data = JSON.parse(decompressed);
+    const data = JSON.parse(jsonText);
     const groups = buildGroupedReport(data);
 
     hideStatus();

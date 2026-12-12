@@ -93,21 +93,55 @@ const EXTENSION_TOP_RE = /top\(moz-extension:\/\/([a-f0-9-]{36})/i;
 const EXTENSION_ANY_RE = /moz-extension:\/\/([a-f0-9-]{36})/i;
 
 /**
+ * Extract the inner content of window-objects/top(...) from a raw Firefox path.
+ * Firefox escapes URL slashes inside segments as backslashes (\), so splitting on
+ * '/' cleanly isolates the top(...) segment even when the URL contains ')'.
+ * Also handles pre-normalized paths where slashes are already '/'.
+ * @returns {string | null}
+ */
+function extractTopWindowInner(path) {
+  if (typeof path !== 'string') return null;
+
+  const segments = path.split('/');
+  const winIdx = segments.indexOf('window-objects');
+  if (winIdx !== -1 && winIdx + 1 < segments.length) {
+    const nextSeg = segments[winIdx + 1];
+    if (/^top\(/i.test(nextSeg) && nextSeg.endsWith(')')) {
+      return nextSeg.slice(4, -1);
+    }
+  }
+
+  // Fallback for pre-normalized paths where URL slashes were already converted to '/'
+  const prefixMatch = path.match(/window-objects\/top\(/i);
+  if (!prefixMatch || prefixMatch.index === undefined) return null;
+
+  const start = prefixMatch.index + prefixMatch[0].length;
+  const rest = path.slice(start);
+  const idEnd = rest.match(/,\s*id=\d+\s*\)(?:\/|$)/i);
+  if (idEnd && idEnd.index !== undefined) {
+    return rest.slice(0, idEnd.index + idEnd[0].lastIndexOf(')'));
+  }
+
+  const end = rest.indexOf(')');
+  return end === -1 ? null : rest.slice(0, end);
+}
+
+/**
  * Tab identity lives in window-objects/top(https://host/…, id=N).
  * We parse that segment only so nested window(https://…) URLs are not used.
  * @returns {{ domain: string, tabId: string | null } | null}
  */
 export function extractTabInfo(path) {
-  const normalized = normalizePathForMatching(path);
+  const inner = extractTopWindowInner(path);
+  if (!inner) return null;
 
-  const windowTop = normalized.match(/window-objects\/top\(https?:[^)]+\)/i);
-  if (!windowTop) return null;
+  const normalizedInner = normalizePathForMatching(inner);
+  if (!/^https?:\/\//i.test(normalizedInner)) return null;
 
-  const segment = windowTop[0];
-  const domainMatch = segment.match(/https?:\/\/([^/)\s,(]+)/i);
+  const domainMatch = normalizedInner.match(/^https?:\/\/([^/)\s,(]+)/i);
   if (!domainMatch) return null;
 
-  const tabIdMatch = segment.match(/\bid=(\d+)/i);
+  const tabIdMatch = normalizedInner.match(/,\s*id=(\d+)\s*$/i);
 
   return {
     domain: domainMatch[1].toLowerCase(),
@@ -120,31 +154,15 @@ export function extractTabInfo(path) {
  * @returns {string | null}
  */
 export function extractTabFullUrl(path) {
-  const normalized = normalizePathForMatching(path);
-  const windowTop = normalized.match(/window-objects\/top\(https?:[^)]+\)/i);
-  if (!windowTop) return null;
+  const inner = extractTopWindowInner(path);
+  if (!inner) return null;
 
-  const inner = windowTop[0].match(/window-objects\/top\((.+)\)$/i)?.[1];
-  if (!inner || !/^https?:\/\//i.test(inner)) return null;
+  const normalizedInner = normalizePathForMatching(inner);
+  if (!/^https?:\/\//i.test(normalizedInner)) return null;
 
-  const idIndex = inner.search(/,\s*id=\d+\s*$/i);
-  let url = (idIndex >= 0 ? inner.slice(0, idIndex) : inner).trim();
-  if (!url) return null;
-
-  const schemeMatch = url.match(/^(https?:\/\/)(.*)$/i);
-  if (schemeMatch) {
-    url = schemeMatch[1] + schemeMatch[2].replace(/\/{2,}/g, '/');
-  }
-
-  return url;
-}
-
-export function extractExtensionUuid(path) {
-  const normalized = normalizePathForMatching(path);
-  const topMatch = normalized.match(EXTENSION_TOP_RE);
-  if (topMatch) return topMatch[1];
-  const anyMatch = normalized.match(EXTENSION_ANY_RE);
-  return anyMatch ? anyMatch[1] : null;
+  const idIndex = normalizedInner.search(/,\s*id=\d+\s*$/i);
+  const url = (idIndex >= 0 ? normalizedInner.slice(0, idIndex) : normalizedInner).trim();
+  return url || null;
 }
 
 /**
