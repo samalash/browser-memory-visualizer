@@ -144,3 +144,6 @@ vite.config.ts.timestamp-*
 
 # web-ext packaged artifacts
 web-ext-artifacts/
+
+# Local personal scratch folder
+_local_folder/
