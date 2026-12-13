@@ -42,6 +42,14 @@
               accept=".gz,.json,application/gzip,application/json"
             />
           </label>
+          <button
+            id="copy-about-memory-btn"
+            type="button"
+            class="btn btn--ghost"
+            title="Firefox blocks links to about:memory — click to copy and paste in a new tab"
+          >
+            Copy about:memory
+          </button>
           <button id="sample-btn" type="button" class="btn btn--ghost">
             Try sample report
           </button>
@@ -56,6 +64,97 @@
           hidden
         />
       </section>
+
+      <details id="export-walkthrough" class="walkthrough">
+        <summary class="walkthrough__summary">
+          <span class="walkthrough__summary-title">How to export your memory report (3 quick steps)</span>
+          <span class="walkthrough__summary-badge">Visual guide</span>
+        </summary>
+        <div class="walkthrough__body">
+          <p class="walkthrough__note">
+            Firefox blocks extensions from opening <code>about:memory</code> directly for security—copy it above and paste it into a new tab.
+          </p>
+          <ol class="walkthrough__steps">
+            <li class="walkthrough-step">
+              <div class="walkthrough-step__header">
+                <span class="walkthrough-step__num">1</span>
+                <strong>Open <code>about:memory</code></strong>
+              </div>
+              <div class="walkthrough-step__visual" aria-hidden="true">
+                <svg viewBox="0 0 240 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="4" y="6" width="232" height="98" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+                  <path d="M4 14a8 8 0 0 1 8-8h216a8 8 0 0 1 8 8v18H4V14Z" fill="var(--surface-elevated)" />
+                  <rect x="14" y="12" width="76" height="20" rx="5" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+                  <circle cx="24" cy="22" r="3" fill="var(--accent)" />
+                  <rect x="31" y="19" width="46" height="5" rx="2.5" fill="var(--muted)" opacity="0.7" />
+                  <rect x="98" y="15" width="14" height="14" rx="4" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+                  <path d="M105 18.5v7M101.5 22h7" stroke="var(--muted)" stroke-width="1.4" stroke-linecap="round" />
+                  <rect x="14" y="38" width="212" height="24" rx="6" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.5" class="walkthrough-svg__pulse" />
+                  <text x="24" y="53.5" fill="var(--text)" font-size="10.5" font-family="ui-monospace, Consolas, monospace" font-weight="600">about:memory</text>
+                  <rect x="103" y="43" width="1.5" height="14" fill="var(--accent)" />
+                  <rect x="172" y="42.5" width="46" height="15" rx="4" fill="var(--accent)" opacity="0.18" />
+                  <text x="195" y="53" text-anchor="middle" fill="var(--accent)" font-size="8.5" font-weight="600" font-family="system-ui, sans-serif">Enter</text>
+                  <rect x="14" y="72" width="130" height="6" rx="3" fill="var(--border)" opacity="0.65" />
+                  <rect x="14" y="84" width="90" height="6" rx="3" fill="var(--border)" opacity="0.45" />
+                </svg>
+              </div>
+              <p class="walkthrough-step__text">
+                Click <strong>Copy about:memory</strong> above, open a new tab (<kbd>Ctrl</kbd>+<kbd>T</kbd>), paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>), and press <kbd>Enter</kbd>.
+              </p>
+            </li>
+            <li class="walkthrough-step">
+              <div class="walkthrough-step__header">
+                <span class="walkthrough-step__num">2</span>
+                <strong>Measure and save…</strong>
+              </div>
+              <div class="walkthrough-step__visual" aria-hidden="true">
+                <svg viewBox="0 0 240 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="4" y="6" width="232" height="98" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+                  <rect x="14" y="14" width="212" height="54" rx="6" fill="var(--surface-elevated)" stroke="var(--border)" stroke-width="1" />
+                  <text x="24" y="28" fill="var(--muted)" font-size="8.5" font-weight="600" font-family="system-ui, sans-serif">Save memory reports</text>
+                  <rect x="24" y="36" width="112" height="22" rx="5" fill="var(--accent)" class="walkthrough-svg__pulse" />
+                  <text x="80" y="50" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="600" font-family="system-ui, sans-serif">Measure and save…</text>
+                  <rect x="144" y="36" width="70" height="22" rx="5" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+                  <rect x="154" y="45" width="50" height="4" rx="2" fill="var(--muted)" opacity="0.45" />
+                  <rect x="14" y="75" width="212" height="21" rx="5" fill="var(--success)" opacity="0.14" stroke="var(--success)" stroke-width="1" />
+                  <text x="24" y="88.5" fill="var(--success)" font-size="8.5" font-family="ui-monospace, Consolas, monospace" font-weight="600">memory-report.json.gz</text>
+                  <path d="M210 81v8M206.5 85.5l3.5 3.5 3.5-3.5" stroke="var(--success)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <p class="walkthrough-step__text">
+                Under <em>Save memory reports</em>, click <strong>Measure and save…</strong> to save <code>memory-report.json.gz</code>.
+              </p>
+            </li>
+            <li class="walkthrough-step">
+              <div class="walkthrough-step__header">
+                <span class="walkthrough-step__num">3</span>
+                <strong>Drop the file here</strong>
+              </div>
+              <div class="walkthrough-step__visual" aria-hidden="true">
+                <svg viewBox="0 0 240 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="4" y="6" width="232" height="98" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+                  <rect x="14" y="16" width="84" height="26" rx="5" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.4" />
+                  <text x="56" y="32" text-anchor="middle" fill="var(--text)" font-size="8" font-family="ui-monospace, Consolas, monospace" font-weight="600">.json.gz</text>
+                  <path d="M104 29h24m-5-4 5 4-5 4" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="walkthrough-svg__pulse" />
+                  <rect x="134" y="14" width="92" height="82" rx="6" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 3" />
+                  <rect x="142" y="22" width="44" height="38" rx="3" fill="var(--accent)" opacity="0.82" />
+                  <rect x="189" y="22" width="29" height="24" rx="3" fill="var(--purple)" opacity="0.82" />
+                  <rect x="189" y="49" width="29" height="11" rx="2.5" fill="var(--system-color)" opacity="0.7" />
+                  <rect x="142" y="63" width="36" height="25" rx="3" fill="var(--accent)" opacity="0.52" />
+                  <rect x="181" y="63" width="37" height="25" rx="3" fill="var(--success)" opacity="0.65" />
+                  <rect x="14" y="54" width="84" height="42" rx="5" fill="var(--surface-elevated)" stroke="var(--border)" stroke-width="1" />
+                  <rect x="22" y="64" width="52" height="5" rx="2.5" fill="var(--muted)" opacity="0.65" />
+                  <rect x="22" y="74" width="66" height="5" rx="2.5" fill="var(--border)" opacity="0.8" />
+                  <rect x="22" y="84" width="40" height="5" rx="2.5" fill="var(--border)" opacity="0.6" />
+                </svg>
+              </div>
+              <p class="walkthrough-step__text">
+                Drag and drop the saved <code>.json.gz</code> file onto the box above (or click <strong>Choose file</strong>).
+              </p>
+            </li>
+          </ol>
+        </div>
+      </details>
 
       <section id="status" class="status" hidden></section>
 

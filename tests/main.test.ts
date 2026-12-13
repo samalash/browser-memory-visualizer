@@ -507,4 +507,50 @@ describe('dashboard main.ts integration', () => {
       expect(document.getElementById('status')!.textContent).toContain('Worker crashed')
     );
   });
+
+  it('copies about:memory with feedback reset, ignores child button Enter on dropZone, and hides walkthrough on report load', async () => {
+    await mountDashboard();
+
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    const copyAboutBtn = document.getElementById('copy-about-memory-btn') as HTMLButtonElement;
+    const walkthrough = document.getElementById('export-walkthrough') as HTMLDetailsElement;
+    const fileInput = document.getElementById('file-input') as HTMLInputElement;
+    const clickSpy = vi.spyOn(fileInput, 'click').mockImplementation(() => {});
+
+    expect(walkthrough.hidden).toBe(false);
+    expect(walkthrough.querySelectorAll('.walkthrough-step')).toHaveLength(3);
+    expect(walkthrough.querySelectorAll('.walkthrough-step__visual svg')).toHaveLength(3);
+
+    // Clicking or pressing Enter on the Copy about:memory button must not trigger fileInput.click()
+    copyAboutBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    copyAboutBtn.click();
+    await vi.waitFor(() => expect(copyAboutBtn.textContent).toBe('Copied!'));
+    expect(writeText).toHaveBeenCalledWith('about:memory');
+    expect(copyAboutBtn.classList.contains('btn--toggle-active')).toBe(true);
+    expect(clickSpy).not.toHaveBeenCalled();
+
+    // Repeated click resets the timer cleanly
+    copyAboutBtn.click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    vi.advanceTimersByTime(1800);
+    expect(copyAboutBtn.textContent).toBe('Copy about:memory');
+    expect(copyAboutBtn.classList.contains('btn--toggle-active')).toBe(false);
+
+    // Clipboard failure surfaces an error status
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('Clipboard blocked'))) },
+    });
+    copyAboutBtn.click();
+    await vi.waitFor(() =>
+      expect(document.getElementById('status')!.textContent).toContain(
+        'Could not copy about:memory: Clipboard blocked'
+      )
+    );
+
+    // Loading a report hides the walkthrough along with the drop zone
+    document.getElementById('sample-btn')!.click();
+    expect(walkthrough.hidden).toBe(true);
+  });
 });

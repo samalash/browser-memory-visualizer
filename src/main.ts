@@ -42,8 +42,10 @@ type ViewMode = 'groups' | 'processes';
 type ProcessSortKey = 'label' | 'explicit' | 'unclassified' | 'resident' | 'residentUnique';
 
 const dropZone = document.getElementById('drop-zone') as HTMLElement;
+const exportWalkthroughEl = document.getElementById('export-walkthrough') as HTMLDetailsElement;
 const fileInput = document.getElementById('file-input') as HTMLInputElement;
 const compareInput = document.getElementById('compare-input') as HTMLInputElement;
+const copyAboutMemoryBtn = document.getElementById('copy-about-memory-btn') as HTMLButtonElement;
 const sampleBtn = document.getElementById('sample-btn') as HTMLButtonElement;
 const sampleDiffBtn = document.getElementById('sample-diff-btn') as HTMLButtonElement;
 const statusEl = document.getElementById('status') as HTMLElement;
@@ -119,6 +121,7 @@ const groupDataById = new Map<string, MemoryGroup>();
 let activeWorker: Worker | null = null;
 let requestSeq = 0;
 let copyFeedbackTimer: number | null = null;
+let copyAboutMemoryTimer: number | null = null;
 let tabsConnected = false;
 let liveTabMatches: Map<string, LiveTabMatch> | null = null;
 
@@ -1162,6 +1165,7 @@ async function refreshLiveTabs(): Promise<void> {
 
 function showDashboard(report: AnalyzedReport, asCompare = false): void {
   dropZone.hidden = true;
+  exportWalkthroughEl.hidden = true;
   dashboardEl.hidden = false;
 
   if (asCompare && activeReport) {
@@ -1308,6 +1312,7 @@ dropZone.addEventListener('click', (event) => {
 });
 
 dropZone.addEventListener('keydown', (event) => {
+  if (event.target !== dropZone) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     fileInput.click();
@@ -1322,6 +1327,27 @@ fileInput.addEventListener('change', () => {
 compareInput.addEventListener('change', () => {
   void processFile(compareInput.files?.[0], true);
   compareInput.value = '';
+});
+
+copyAboutMemoryBtn.addEventListener('click', async () => {
+  try {
+    await copyTextToClipboard('about:memory');
+    copyAboutMemoryBtn.textContent = 'Copied!';
+    copyAboutMemoryBtn.classList.add('btn--toggle-active');
+    if (copyAboutMemoryTimer !== null) {
+      window.clearTimeout(copyAboutMemoryTimer);
+    }
+    copyAboutMemoryTimer = window.setTimeout(() => {
+      copyAboutMemoryTimer = null;
+      copyAboutMemoryBtn.textContent = 'Copy about:memory';
+      copyAboutMemoryBtn.classList.remove('btn--toggle-active');
+    }, 1800);
+  } catch (err) {
+    showStatus(
+      `Could not copy about:memory: ${err instanceof Error ? err.message : String(err)}`,
+      'error'
+    );
+  }
 });
 
 sampleBtn.addEventListener('click', () => {
