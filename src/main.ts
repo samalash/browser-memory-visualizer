@@ -51,6 +51,7 @@ const compareInput = document.getElementById('compare-input') as HTMLInputElemen
 const copyAboutMemoryBtn = document.getElementById('copy-about-memory-btn') as HTMLButtonElement;
 const sampleBtn = document.getElementById('sample-btn') as HTMLButtonElement;
 const sampleDiffBtn = document.getElementById('sample-diff-btn') as HTMLButtonElement;
+const sampleActionsEl = document.getElementById('sample-actions') as HTMLElement;
 const statusEl = document.getElementById('status') as HTMLElement;
 const dashboardEl = document.getElementById('dashboard') as HTMLElement;
 const toolbarFilenameEl = document.getElementById('toolbar-filename') as HTMLElement;
@@ -1220,6 +1221,7 @@ function showDashboard(report: AnalyzedReport, asCompare = false): void {
   renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
+  sampleActionsEl.hidden = true;
 
   if (!diffReport && isExtensionTabControlAvailable()) {
     if (tabsConnected) {
@@ -1481,6 +1483,7 @@ exitDiffBtn.addEventListener('click', () => {
   renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
+  sampleActionsEl.hidden = true;
 });
 
 homeBtn.addEventListener('click', () => {

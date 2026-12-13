@@ -607,4 +607,27 @@ describe('dashboard main.ts integration', () => {
     document.getElementById('sample-btn')!.click();
     expect(walkthrough.hidden).toBe(true);
   });
+
+  it('places sample report and diff buttons below the export walkthrough and hides them on report load', async () => {
+    await mountDashboard();
+
+    const dropZone = document.getElementById('drop-zone')!;
+    const walkthrough = document.getElementById('export-walkthrough')!;
+    const sampleActions = document.getElementById('sample-actions')!;
+    const sampleBtn = document.getElementById('sample-btn')!;
+    const sampleDiffBtn = document.getElementById('sample-diff-btn')!;
+
+    expect(sampleActions.hidden).toBe(false);
+    expect(sampleActions.hasAttribute('data-landing-section')).toBe(true);
+    expect(sampleActions.contains(sampleBtn)).toBe(true);
+    expect(sampleActions.contains(sampleDiffBtn)).toBe(true);
+    expect(dropZone.contains(sampleBtn)).toBe(false);
+    expect(dropZone.contains(sampleDiffBtn)).toBe(false);
+    expect(
+      Boolean(walkthrough.compareDocumentPosition(sampleActions) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+
+    sampleBtn.click();
+    expect(sampleActions.hidden).toBe(true);
+  });
 });
