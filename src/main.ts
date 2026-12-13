@@ -44,6 +44,11 @@ type ProcessSortKey = 'label' | 'explicit' | 'unclassified' | 'resident' | 'resi
 const homeTitleBtn = document.getElementById('home-title-btn') as HTMLButtonElement;
 const headerNavEl = document.getElementById('header-nav') as HTMLElement;
 const homeBtn = document.getElementById('home-btn') as HTMLButtonElement;
+const privacyBadgeEl = document.getElementById('privacy-badge') as HTMLElement;
+const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
+const settingsModalEl = document.getElementById('settings-modal') as HTMLElement;
+const settingsCloseBtn = document.getElementById('settings-close-btn') as HTMLButtonElement;
+const showStatusPillInput = document.getElementById('setting-show-status-pill') as HTMLInputElement;
 const dropZone = document.getElementById('drop-zone') as HTMLElement;
 const exportWalkthroughEl = document.getElementById('export-walkthrough') as HTMLDetailsElement;
 const fileInput = document.getElementById('file-input') as HTMLInputElement;
@@ -99,6 +104,7 @@ let processSortKey: ProcessSortKey = 'explicit';
 let processSortAsc = false;
 let aliasMap: AliasMap = loadExtensionAliases();
 const CUSHION_STORAGE_KEY = 'bmv.treemapCushion.v1';
+const SHOW_STATUS_PILL_STORAGE_KEY = 'bmv.showStatusPill.v1';
 
 function loadCushionPreference(): boolean {
   try {
@@ -114,6 +120,41 @@ function saveCushionPreference(enabled: boolean): void {
   } catch {
     // Ignore storage quota or disabled storage errors
   }
+}
+
+function loadShowStatusPillPreference(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(SHOW_STATUS_PILL_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function saveShowStatusPillPreference(visible: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(SHOW_STATUS_PILL_STORAGE_KEY, String(visible));
+  } catch {
+    // Ignore storage quota or disabled storage errors
+  }
+}
+
+function applyShowStatusPillPreference(visible: boolean): void {
+  privacyBadgeEl.hidden = !visible;
+  showStatusPillInput.checked = visible;
+}
+
+applyShowStatusPillPreference(loadShowStatusPillPreference());
+
+function openSettingsModal(): void {
+  settingsModalEl.hidden = false;
+  settingsBtn.setAttribute('aria-expanded', 'true');
+  settingsCloseBtn.focus();
+}
+
+function closeSettingsModal(): void {
+  settingsModalEl.hidden = true;
+  settingsBtn.setAttribute('aria-expanded', 'false');
+  settingsBtn.focus();
 }
 
 const expandedAllPaths = new Set<string>();
@@ -1496,6 +1537,26 @@ homeTitleBtn.addEventListener('click', () => {
   }
 });
 
+settingsBtn.addEventListener('click', () => {
+  openSettingsModal();
+});
+
+settingsCloseBtn.addEventListener('click', () => {
+  closeSettingsModal();
+});
+
+settingsModalEl.addEventListener('click', (event) => {
+  if (event.target === settingsModalEl) {
+    closeSettingsModal();
+  }
+});
+
+showStatusPillInput.addEventListener('change', () => {
+  const visible = showStatusPillInput.checked;
+  applyShowStatusPillPreference(visible);
+  saveShowStatusPillPreference(visible);
+});
+
 searchInput.addEventListener('input', () => {
   searchQuery = searchInput.value;
   renderMainViews();
@@ -1522,6 +1583,12 @@ cushionToggleBtn.addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !settingsModalEl.hidden) {
+    event.preventDefault();
+    closeSettingsModal();
+    return;
+  }
+
   if (dashboardEl.hidden) return;
   const target = event.target as HTMLElement | null;
   const isEditing =

@@ -72,7 +72,7 @@ function createMockCanvasCtx() {
 
 let trackedDocListeners: Array<{ type: string; fn: EventListenerOrEventListenerObject }> = [];
 
-async function mountDashboard() {
+async function mountDashboard(clearStorage = true) {
   vi.resetModules();
   MockWorker.instances = [];
   trackedDocListeners = [];
@@ -84,7 +84,9 @@ async function mountDashboard() {
   });
 
   document.documentElement.innerHTML = INDEX_HTML;
-  localStorage.clear();
+  if (clearStorage) {
+    localStorage.clear();
+  }
 
   const ctx = createMockCanvasCtx();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
@@ -629,5 +631,69 @@ describe('dashboard main.ts integration', () => {
 
     sampleBtn.click();
     expect(sampleActions.hidden).toBe(true);
+  });
+
+  it('opens and closes Settings modal and toggles + persists header status pill visibility', async () => {
+    await mountDashboard();
+
+    const privacyBadge = document.getElementById('privacy-badge')!;
+    const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
+    const settingsModal = document.getElementById('settings-modal')!;
+    const settingsCloseBtn = document.getElementById('settings-close-btn') as HTMLButtonElement;
+    const showStatusPillInput = document.getElementById(
+      'setting-show-status-pill'
+    ) as HTMLInputElement;
+
+    // Defaults: pill visible, toggle checked, modal hidden
+    expect(privacyBadge.hidden).toBe(false);
+    expect(showStatusPillInput.checked).toBe(true);
+    expect(settingsModal.hidden).toBe(true);
+
+    // Open via gear button and close via Escape on the landing screen
+    settingsBtn.click();
+    expect(settingsModal.hidden).toBe(false);
+    expect(settingsBtn.getAttribute('aria-expanded')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(settingsModal.hidden).toBe(true);
+    expect(settingsBtn.getAttribute('aria-expanded')).toBe('false');
+
+    // Open and close via close button
+    settingsBtn.click();
+    expect(settingsModal.hidden).toBe(false);
+    settingsCloseBtn.click();
+    expect(settingsModal.hidden).toBe(true);
+
+    // Open, toggle status pill off, and close via backdrop click
+    settingsBtn.click();
+    showStatusPillInput.checked = false;
+    showStatusPillInput.dispatchEvent(new Event('change'));
+    expect(privacyBadge.hidden).toBe(true);
+    expect(localStorage.getItem('bmv.showStatusPill.v1')).toBe('false');
+
+    settingsModal.click();
+    expect(settingsModal.hidden).toBe(true);
+  });
+
+  it('restores hidden status pill preference from localStorage and re-enables during loaded report', async () => {
+    localStorage.setItem('bmv.showStatusPill.v1', 'false');
+    await mountDashboard(false);
+
+    expect(document.getElementById('privacy-badge')!.hidden).toBe(true);
+    expect((document.getElementById('setting-show-status-pill') as HTMLInputElement).checked).toBe(
+      false
+    );
+
+    // Load sample report, open settings, re-enable pill, and verify dashboard stays open
+    document.getElementById('sample-btn')!.click();
+    const loadedDashboard = document.getElementById('dashboard')!;
+    const toggle = document.getElementById('setting-show-status-pill') as HTMLInputElement;
+    document.getElementById('settings-btn')!.click();
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+
+    expect(document.getElementById('privacy-badge')!.hidden).toBe(false);
+    expect(localStorage.getItem('bmv.showStatusPill.v1')).toBe('true');
+    expect(loadedDashboard.hidden).toBe(false);
   });
 });
