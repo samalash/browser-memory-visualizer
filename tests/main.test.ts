@@ -140,6 +140,60 @@ describe('dashboard main.ts integration', () => {
     vi.unstubAllGlobals();
   });
 
+  it('returns to start screen via ← Home button or clickable title and terminates active worker', async () => {
+    await mountDashboard();
+
+    const dropZone = document.getElementById('drop-zone')!;
+    const walkthrough = document.getElementById('export-walkthrough')!;
+    const dashboard = document.getElementById('dashboard')!;
+    const headerNav = document.getElementById('header-nav')!;
+    const homeBtn = document.getElementById('home-btn') as HTMLButtonElement;
+    const homeTitleBtn = document.getElementById('home-title-btn') as HTMLButtonElement;
+
+    // On initial landing, header nav is hidden and clicking title is a safe no-op
+    expect(headerNav.hidden).toBe(true);
+    expect(dropZone.hidden).toBe(false);
+    expect(walkthrough.hidden).toBe(false);
+    homeTitleBtn.click();
+    expect(dashboard.hidden).toBe(true);
+    expect(dropZone.hidden).toBe(false);
+
+    // Loading sample report shows ← Home nav and hides landing sections
+    document.getElementById('sample-btn')!.click();
+    expect(headerNav.hidden).toBe(false);
+    expect(dashboard.hidden).toBe(false);
+    expect(dropZone.hidden).toBe(true);
+    expect(walkthrough.hidden).toBe(true);
+
+    // Clicking ← Home returns to landing screen
+    homeBtn.click();
+    expect(headerNav.hidden).toBe(true);
+    expect(dashboard.hidden).toBe(true);
+    expect(dropZone.hidden).toBe(false);
+    expect(walkthrough.hidden).toBe(false);
+
+    // Loading sample diff then clicking header title returns to landing screen
+    document.getElementById('sample-diff-btn')!.click();
+    expect(headerNav.hidden).toBe(false);
+    expect(dashboard.hidden).toBe(false);
+    homeTitleBtn.click();
+    expect(headerNav.hidden).toBe(true);
+    expect(dashboard.hidden).toBe(true);
+    expect(dropZone.hidden).toBe(false);
+
+    // Starting a worker parse and clicking title terminates active worker and clears status
+    const fileInput = document.getElementById('file-input') as HTMLInputElement;
+    const goodFile = makeFileWithBuffer('in-flight.json', '{}');
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [goodFile] });
+    fileInput.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(MockWorker.instances).toHaveLength(1));
+    expect(document.getElementById('status')!.hidden).toBe(false);
+
+    homeTitleBtn.click();
+    expect(MockWorker.instances[0].terminated).toBe(true);
+    expect(document.getElementById('status')!.hidden).toBe(true);
+  });
+
   it('loads sample report, switches categories/subsystems/grouping/processes/sort/search, and supports keyboard shortcuts', async () => {
     await mountDashboard();
 

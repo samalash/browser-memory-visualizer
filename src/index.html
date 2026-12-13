@@ -9,12 +9,26 @@
   <body>
     <header class="header">
       <div class="header__top">
-        <div>
-          <h1>Browser Memory Visualizer</h1>
+        <div class="header__intro">
+          <h1>
+            <button
+              id="home-title-btn"
+              type="button"
+              class="header__title-btn"
+              title="Return to start screen"
+            >
+              Browser Memory Visualizer
+            </button>
+          </h1>
           <p class="subtitle">
             Drop a Firefox <code>memory-report.json.gz</code> (or <code>.json</code>) from
             <code>about:memory</code>. 100% offline, zero permissions.
           </p>
+          <div id="header-nav" class="header__nav" hidden>
+            <button id="home-btn" type="button" class="btn btn--ghost btn--sm">
+              ← Home
+            </button>
+          </div>
         </div>
         <span class="privacy-badge">Offline · Zero Permissions</span>
       </div>
@@ -24,6 +38,7 @@
       <section
         id="drop-zone"
         class="drop-zone"
+        data-landing-section
         tabindex="0"
         aria-label="Drop memory report file here"
       >
@@ -65,7 +80,7 @@
         />
       </section>
 
-      <details id="export-walkthrough" class="walkthrough">
+      <details id="export-walkthrough" class="walkthrough" data-landing-section>
         <summary class="walkthrough__summary">
           <span class="walkthrough__summary-title">How to export your memory report (3 quick steps)</span>
           <span class="walkthrough__summary-badge">Visual guide</span>

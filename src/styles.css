@@ -115,6 +115,29 @@ code {
   letter-spacing: -0.02em;
 }
 
+.header__title-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0.25rem;
+  transition: color 0.15s ease;
+}
+
+.header__title-btn:hover {
+  color: var(--accent);
+}
+
+.header__nav {
+  margin-top: 0.7rem;
+  display: flex;
+  justify-content: flex-start;
+}
+
 .subtitle {
   margin: 0;
   color: var(--muted);
@@ -1076,6 +1099,7 @@ kbd {
 }
 
 .btn:focus-visible,
+.header__title-btn:focus-visible,
 .filter-pill:focus-visible,
 .subsystem-pill:focus-visible,
 .subsystem-chip:focus-visible,

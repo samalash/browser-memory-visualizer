@@ -41,6 +41,9 @@ type SortMode = 'size' | 'name' | 'paths';
 type ViewMode = 'groups' | 'processes';
 type ProcessSortKey = 'label' | 'explicit' | 'unclassified' | 'resident' | 'residentUnique';
 
+const homeTitleBtn = document.getElementById('home-title-btn') as HTMLButtonElement;
+const headerNavEl = document.getElementById('header-nav') as HTMLElement;
+const homeBtn = document.getElementById('home-btn') as HTMLButtonElement;
 const dropZone = document.getElementById('drop-zone') as HTMLElement;
 const exportWalkthroughEl = document.getElementById('export-walkthrough') as HTMLDetailsElement;
 const fileInput = document.getElementById('file-input') as HTMLInputElement;
@@ -1163,9 +1166,30 @@ async function refreshLiveTabs(): Promise<void> {
   }
 }
 
+function setLandingVisible(visible: boolean): void {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-landing-section]')) {
+    el.hidden = !visible;
+  }
+}
+
+function showLanding(): void {
+  if (activeWorker) {
+    activeWorker.terminate();
+    activeWorker = null;
+  }
+  requestSeq++;
+  activeReport = null;
+  diffReport = null;
+  liveTabMatches = null;
+  dashboardEl.hidden = true;
+  headerNavEl.hidden = true;
+  hideStatus();
+  setLandingVisible(true);
+}
+
 function showDashboard(report: AnalyzedReport, asCompare = false): void {
-  dropZone.hidden = true;
-  exportWalkthroughEl.hidden = true;
+  setLandingVisible(false);
+  headerNavEl.hidden = false;
   dashboardEl.hidden = false;
 
   if (asCompare && activeReport) {
@@ -1457,6 +1481,16 @@ exitDiffBtn.addEventListener('click', () => {
   renderViewTabs();
   renderCategoryFilters();
   renderMainViews();
+});
+
+homeBtn.addEventListener('click', () => {
+  showLanding();
+});
+
+homeTitleBtn.addEventListener('click', () => {
+  if (!dashboardEl.hidden || !statusEl.hidden) {
+    showLanding();
+  }
 });
 
 searchInput.addEventListener('input', () => {
