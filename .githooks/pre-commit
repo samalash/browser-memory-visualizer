@@ -1,2 +1,2 @@
 #!/bin/sh
-npm run typecheck && npm test
+npm run typecheck && npm test && OPENSPEC_TELEMETRY=0 npm run spec:validate

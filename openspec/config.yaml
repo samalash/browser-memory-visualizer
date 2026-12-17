@@ -1,0 +1,37 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Project: Browser Memory Visualizer — an offline Firefox (and Gecko fork) Manifest V3 extension that visualizes `about:memory` reports (`memory-report.json.gz` or `.json`).
+  Tech stack: TypeScript, Vite 6, Vitest + happy-dom + @vitest/coverage-v8, d3-hierarchy, web-ext, AGPL-3.0-only, public GitHub repository.
+  Hard invariants (must never be violated):
+  - Zero required `permissions` in `public/manifest.json`; `browser_specific_settings.gecko.data_collection_permissions.required` MUST remain `["none"]`.
+  - 100% client-side and offline: zero runtime network requests, telemetry, analytics, or external runtime parsing dependencies (uses native `DecompressionStream('gzip')` inside a Web Worker).
+  - Optional permissions (such as `tabs`) MUST remain strictly opt-in and local.
+  - All test fixtures, demo reports, and screenshots MUST use 100% synthetic data only (never real `about:memory` dumps, personal names, local filesystem paths, or real user URLs).
+  - Keep `package.json` and `public/manifest.json` versions synced; keep a non-`@local` Gecko add-on ID (permanent once published on AMO) and `strict_min_version: "140.0"` (or higher if justified); keep AMO store copy free of third-party app names (use "interactive treemap").
+  - Quality gates: `npm run typecheck`, `npm run test:coverage` (enforced V8 thresholds: 90% statements / 82% branches / 90% functions / 92% lines), `npm run spec:validate`, `npm run build`, `npm run lint:ext`.
+  - Git & PR hygiene: Conventional Commits (`<type>(<scope>): <description>`), single-intent PRs linked to GitHub Issues (`Closes #<issue>`) for non-trivial changes.
+
+rules:
+  proposal:
+    - Clearly state scope, non-goals, and any related GitHub issue (`#<number>`).
+    - Include an explicit Privacy & Permissions Impact section confirming zero new required permissions and 100% offline compliance.
+  specs:
+    - Format every requirement with `### Requirement:` using normative `SHALL` or `MUST` language.
+    - Include at least one `#### Scenario:` block (`GIVEN`/`WHEN`/`THEN` or `WHEN`/`THEN`) under every requirement so `openspec validate --all --strict` passes.
+  design:
+    - Identify affected modules (`src/parser/`, `src/ui/`, `src/worker/`, `public/manifest.json`) and Gecko/Firefox WebExtension constraints.
+    - Specify the test strategy using 100% synthetic fixtures only.
+  tasks:
+    - Break work into small, verifiable tasks covering implementation, unit/integration tests, and documentation updates if needed.
+    - End with verification tasks running `npm run typecheck`, `npm run test:coverage`, `npm run spec:validate`, `npm run build`, and `npm run lint:ext`.
+
+operations:
+  apply:
+    guidance:
+      - Follow existing code conventions, strict TypeScript types, and zero-network/zero-telemetry guarantees.
+      - Never introduce personal data, local paths, or real `about:memory` reports into fixtures or snapshots.
+  archive:
+    guidance:
+      - Run `openspec-verify-change` and `npm run spec:validate` before archiving and merging the PR.

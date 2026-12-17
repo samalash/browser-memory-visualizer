@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "spec:validate": "openspec validate --all --strict --no-interactive",
     "lint:ext": "web-ext lint --source-dir dist",
     "start:firefox": "web-ext run --source-dir dist",
     "package:ext": "npm run build && web-ext build --source-dir dist --artifacts-dir web-ext-artifacts --overwrite-dest",
@@ -21,6 +22,7 @@
     "prepare": "node scripts/setup-hooks.mjs"
   },
   "devDependencies": {
+    "@fission-ai/openspec": "^2.4.1",
     "@types/d3-hierarchy": "^3.1.7",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",

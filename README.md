@@ -36,6 +36,7 @@ npm install
 npm run typecheck
 npm test
 npm run test:coverage
+npm run spec:validate
 npm run build
 npm run lint:ext
 ```
@@ -69,16 +70,24 @@ npm run package:ext
 npm run package:source
 ```
 
-### Git Hooks & Commit Format
+### Git Hooks, Spec-Driven Development & Commit Format
 
 Running `npm install` (via `npm run prepare`) automatically configures Git to use `.githooks/`:
 
-- **`pre-commit`:** Runs `npm run typecheck` and `npm test` before committing.
+- **`pre-commit`:** Runs `npm run typecheck`, `npm test`, and `npm run spec:validate` before committing.
 - **`commit-msg`:** Enforces [Conventional Commits](https://www.conventionalcommits.org/) (`<type>(<optional-scope>): <description>`, e.g., `feat(ui): add category badges` or `chore: update deps`). CI also validates PR titles on pull requests.
+- **OpenSpec SDD (`openspec/`, `.agents/skills/`, `AGENTS.md`):** Non-trivial features and behavioral changes follow the Issue → OpenSpec (`explore` → `propose` → `apply` → `verify` → `archive`) → PR workflow using IDE-agnostic skills in `.agents/skills/` and living specifications in `openspec/specs/` (smaller fixes that skip a full change proposal still update `openspec/specs/` in the same PR if any documented behavior changes). See [AGENTS.md](AGENTS.md) for invariants and workflow details.
 
 ## Project Structure
 
 ```text
+.agents/
+  skills/                  # Portable, IDE-agnostic OpenSpec Agent Skills (SKILL.md)
+openspec/
+  config.yaml              # OpenSpec schema, invariants, and artifact rules
+  specs/                   # Living specifications for repository capabilities
+  changes/                 # Active and archived OpenSpec change proposals
+AGENTS.md                  # Cross-tool contributor & AI agent workflow guide
 public/
   manifest.json            # Firefox MV3 manifest (zero required permissions; optional tabs)
   icons/                   # Generated 48/96/128 PNGs + SVG extension icons

@@ -26,6 +26,11 @@ jobs:
       - name: Test & Coverage
         run: npm run test:coverage
 
+      - name: Validate OpenSpec specifications
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: npm run spec:validate
+
       - name: Build extension
         run: npm run build
 

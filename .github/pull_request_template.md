@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- Briefly explain what this PR changes, why it is needed, and link any related issues or context. -->
+<!-- Briefly explain what this PR changes, why it is needed, and link any related context or issues (e.g. Closes #123). -->
 
 ## Implementation
 
@@ -23,6 +23,7 @@
 | `npm run typecheck` | Pass / Fail | Pass / Fail |
 | `npm run test:coverage` (tests) | X/X passed | Y/Y passed |
 | Coverage (Stmts / Branch / Funcs / Lines) | —% / —% / —% / —% | —% / —% / —% / —% |
+| `npm run spec:validate` | Pass / Fail | Pass / Fail |
 | `npm run build` | Pass / Fail | Pass / Fail |
 | `npm run lint:ext` | Pass / Fail | Pass / Fail |
 
@@ -41,6 +42,7 @@
 - [ ] PR title and commits follow Conventional Commits (`<type>(<scope>): <description>`) and cover a single logical concern.
 - [ ] `npm run typecheck` passes with zero errors.
 - [ ] `npm run test:coverage` passes (including enforced coverage thresholds) and includes new or updated tests for behavior changes.
+- [ ] `npm run spec:validate` passes strictly (and any feature/behavior changes include updated or archived OpenSpec specs).
 - [ ] `npm run build` and `npm run lint:ext` pass with zero errors.
 - [ ] `README.md` and any other relevant documentation are updated if needed.
 - [ ] Privacy & permissions checked: zero unintended required `permissions`, zero runtime network/telemetry calls, and all fixtures/screenshots use synthetic data only (no personal info or real `about:memory` dumps).
